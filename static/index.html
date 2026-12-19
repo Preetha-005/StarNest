@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StarNest – AI Mission Studio</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <button type="button" class="brand" id="brand-home-btn" aria-label="Go to Mission Generator">
+        <span class="logo-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3.2"></circle>
+            <ellipse cx="12" cy="12" rx="10" ry="4.4" transform="rotate(-28 12 12)"></ellipse>
+            <circle cx="19.2" cy="7.6" r="1.4" fill="currentColor" stroke="none"></circle>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">StarNest</span>
+          <span class="brand-subtitle">AI Mission Studio</span>
+        </span>
+      </button>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <button type="button" class="nav-item active" data-view="generator">Mission Generator</button>
+        <button type="button" class="nav-item" data-view="history">
+          Mission History
+          <span class="nav-count" id="nav-history-count">0</span>
+        </button>
+        <button type="button" class="nav-item" data-view="about">About</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-wrap">
+    <!-- Mission Generator View -->
+    <section id="view-generator" class="view">
+      <div class="page-header">
+        <h1>Your next adventure starts here.</h1>
+        <p>Create unique, AI-powered sci-fi missions tailored to your game's theme and difficulty.</p>
+      </div>
+
+      <div class="studio-grid">
+        <!-- Left Configuration Panel -->
+        <section class="card config-card" aria-labelledby="config-heading">
+          <div class="card-header">
+            <h2 id="config-heading">Mission Configuration</h2>
+          </div>
+
+          <form id="generator-form" novalidate>
+            <div class="field-group">
+              <label for="theme-select">Mission Theme</label>
+              <select id="theme-select" name="theme">
+                <option value="">Select a mission theme...</option>
+              </select>
+              <div class="theme-meta" id="theme-meta">
+                <span class="theme-icon-box" id="theme-icon-box" aria-hidden="true"></span>
+                <p class="field-description" id="theme-description">
+                  Choose from eight sci-fi archetypes to guide the mission storyline.
+                </p>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <div class="label-row">
+                <span class="label-text">Difficulty Level</span>
+                <span class="difficulty-pill" id="difficulty-pill">Unselected</span>
+              </div>
+              <div class="difficulty-grid" id="difficulty-buttons" role="group" aria-label="Difficulty level from 1 to 5">
+                <!-- Populated from /api/themes -->
+              </div>
+              <p class="field-description" id="difficulty-description">
+                Pick a level from 1 (Beginner) to 5 (Extreme).
+              </p>
+            </div>
+
+            <div id="error-banner" class="alert alert-error hidden" role="alert" aria-live="polite">
+              <strong id="error-title">Validation failed</strong>
+              <p id="error-message"></p>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="generate-btn">
+                <svg class="btn-icon" id="generate-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"></path>
+                </svg>
+                <span class="spinner hidden" id="generate-spinner" aria-hidden="true"></span>
+                <span id="generate-label">Generate Mission</span>
+              </button>
+              <button type="button" class="btn btn-secondary" id="reset-btn">Reset</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Right Generated Mission Panel -->
+        <section class="card brief-card" aria-labelledby="brief-heading">
+          <div class="card-header row-between">
+            <div>
+              <h2 id="brief-heading">Generated Mission Brief</h2>
+              <p class="card-subtitle" id="brief-meta-line">Structured mission brief</p>
+            </div>
+            <div class="brief-actions hidden" id="brief-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="copy-btn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <span id="copy-label">Copy Mission</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="regenerate-btn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                  <polyline points="21 3 21 9 15 9"></polyline>
+                </svg>
+                <span>Regenerate Mission</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Empty State -->
+          <div id="brief-empty" class="empty-state">
+            <div class="empty-icon" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"></path>
+                <path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"></path>
+                <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"></path>
+                <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"></path>
+              </svg>
+            </div>
+            <p>Ready for launch. Select your mission preferences to generate your next adventure.</p>
+          </div>
+
+          <!-- Loading State -->
+          <div id="brief-loading" class="loading-state hidden" aria-live="polite">
+            <span class="spinner spinner-lg" aria-hidden="true"></span>
+            <p>Generating mission brief...</p>
+            <span>Building storyline, objectives, challenges and twist.</span>
+          </div>
+
+          <!-- Structured Mission Output -->
+          <div id="brief-content" class="hidden">
+            <div class="badge-row">
+              <span class="badge badge-theme" id="brief-theme-badge"></span>
+              <span class="badge badge-difficulty" id="brief-difficulty-badge"></span>
+              <span class="badge badge-location" id="brief-location-badge"></span>
+            </div>
+
+            <h3 class="mission-title" id="brief-title"></h3>
+
+            <div class="brief-section">
+              <h4>Mission Overview</h4>
+              <p id="brief-overview"></p>
+            </div>
+
+            <div class="brief-section">
+              <h4>Primary Objective</h4>
+              <p id="brief-primary"></p>
+            </div>
+
+            <div class="two-col-sections">
+              <div class="brief-section">
+                <h4>Secondary Objectives</h4>
+                <ul id="brief-secondary" class="clean-list"></ul>
+              </div>
+
+              <div class="brief-section">
+                <h4>Challenges</h4>
+                <ul id="brief-challenges" class="clean-list"></ul>
+              </div>
+            </div>
+
+            <div class="brief-section twist-box">
+              <h4>Plot Twist</h4>
+              <p id="brief-twist"></p>
+            </div>
+
+            <div class="brief-section criteria-box">
+              <h4>Success Criteria</h4>
+              <p id="brief-criteria"></p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Inline Mission History Section -->
+      <section class="card history-card" aria-labelledby="inline-history-heading">
+        <div class="card-header row-between">
+          <div>
+            <h2 id="inline-history-heading">Recent Mission History</h2>
+            <p class="card-subtitle">Last 5 successfully generated missions in this session.</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="inline-refresh-btn">Refresh</button>
+        </div>
+
+        <div id="inline-history-empty" class="empty-inline">
+          <p>No missions generated yet. Completed briefs will appear here.</p>
+        </div>
+        <div id="inline-history-list" class="history-list"></div>
+      </section>
+    </section>
+
+    <!-- Dedicated Mission History View -->
+    <section id="view-history" class="view hidden" aria-labelledby="history-page-heading">
+      <div class="page-header row-between-wrap">
+        <div>
+          <h1 id="history-page-heading">Mission History</h1>
+          <p>Review the last five successfully generated missions. Selecting a mission opens its full details.</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="page-refresh-btn">Refresh History</button>
+      </div>
+
+      <section class="card">
+        <div id="page-history-empty" class="empty-state compact">
+          <p>Your mission history is currently empty.</p>
+          <span>Generate a mission brief from the Mission Generator tab to start building your session log.</span>
+        </div>
+        <div id="page-history-list" class="history-list"></div>
+      </section>
+    </section>
+
+    <!-- About View -->
+    <section id="view-about" class="view hidden" aria-labelledby="about-heading">
+      <div class="page-header">
+        <h1 id="about-heading">About StarNest</h1>
+        <p>A lightweight content-generation workspace designed for sci-fi game designers.</p>
+      </div>
+
+      <div class="about-grid">
+        <article class="card">
+          <h2>Purpose</h2>
+          <p class="about-copy">
+            StarNest helps designers produce diverse, structured mission briefs quickly without writing each scenario from scratch. Every brief follows a consistent 10-field format covering location, overview, primary and secondary objectives, challenges, plot twist, and success criteria.
+          </p>
+        </article>
+
+        <article class="card">
+          <h2>How Generation Works</h2>
+          <p class="about-copy">
+            Missions are produced by a local procedural engine with difficulty-tiered story pools across all eight themes. Recent mission titles and overviews are tracked to avoid repetition, and every generated brief is strictly validated against Pydantic schemas before being stored or returned.
+          </p>
+        </article>
+
+        <article class="card">
+          <h2>Session Storage &amp; API</h2>
+          <p class="about-copy">
+            The last five successfully generated missions are kept in a thread-safe in-memory Python list (reset when the server restarts). Explore or test the REST endpoints directly in
+            <a class="inline-link" href="/docs" target="_blank" rel="noopener noreferrer">interactive API docs (/docs)</a>.
+          </p>
+        </article>
+
+        <article class="card">
+          <h2>Available Themes</h2>
+          <ul id="about-themes-list" class="about-themes"></ul>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

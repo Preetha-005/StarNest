@@ -1,0 +1,160 @@
+"""Application settings, predefined themes, and difficulty specifications."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def _get_int_env(name: str, default: int, minimum: int = 1) -> int:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = int(raw.strip())
+    except ValueError:
+        return default
+    return max(minimum, value)
+
+
+APP_TITLE = "StarNest – AI Mission Studio"
+APP_VERSION = "2.0.0"
+
+MIN_DIFFICULTY = 1
+MAX_DIFFICULTY = 5
+
+HISTORY_DISPLAY_LIMIT = _get_int_env("HISTORY_DISPLAY_LIMIT", 5, minimum=1)
+MAX_STORED_MISSIONS = _get_int_env("MAX_STORED_MISSIONS", 200, minimum=5)
+GENERATION_MAX_RETRIES = _get_int_env("GENERATION_MAX_RETRIES", 24, minimum=1)
+
+
+@dataclass(frozen=True)
+class ThemeSpec:
+    """Metadata describing one predefined mission theme."""
+
+    id: str
+    name: str
+    icon: str
+    description: str
+
+
+@dataclass(frozen=True)
+class DifficultySpec:
+    """Metadata and scaling parameters for a difficulty level (1–5)."""
+
+    level: int
+    label: str
+    description: str
+    secondary_count: int
+    challenge_count: int
+    complexity_tier: str  # "simple" | "moderate" | "complex"
+
+
+THEMES: tuple[ThemeSpec, ...] = (
+    ThemeSpec(
+        id="exploration",
+        name="Exploration",
+        icon="compass",
+        description="Discover unknown planets, mysterious galaxies, ancient civilizations and unexplored regions of space.",
+    ),
+    ThemeSpec(
+        id="rescue",
+        name="Rescue",
+        icon="lifebuoy",
+        description="Save missing astronauts, stranded explorers, endangered colonies or trapped spacecraft crews.",
+    ),
+    ThemeSpec(
+        id="mystery-investigation",
+        name="Mystery & Investigation",
+        icon="search",
+        description="Investigate unexplained signals, missing crews, abandoned spacecraft and unusual space incidents.",
+    ),
+    ThemeSpec(
+        id="survival",
+        name="Survival",
+        icon="shield-alert",
+        description="Survive extreme environments, equipment failures, resource shortages and cosmic disasters.",
+    ),
+    ThemeSpec(
+        id="combat-defense",
+        name="Combat & Defense",
+        icon="crosshair",
+        description="Protect colonies, defend spacecraft and overcome hostile threats.",
+    ),
+    ThemeSpec(
+        id="recovery",
+        name="Recovery",
+        icon="package",
+        description="Retrieve lost technology, ancient artifacts, valuable resources or missing scientific equipment.",
+    ),
+    ThemeSpec(
+        id="diplomacy-first-contact",
+        name="Diplomacy & First Contact",
+        icon="radio",
+        description="Establish communication with alien civilizations, negotiate agreements and prevent conflicts.",
+    ),
+    ThemeSpec(
+        id="scientific-discovery",
+        name="Scientific Discovery",
+        icon="flask",
+        description="Investigate unknown organisms, cosmic anomalies, unusual scientific phenomena and experimental technologies.",
+    ),
+)
+
+THEME_BY_ID: dict[str, ThemeSpec] = {theme.id: theme for theme in THEMES}
+THEME_BY_NAME_LOWER: dict[str, ThemeSpec] = {
+    theme.name.lower(): theme for theme in THEMES
+}
+VALID_THEME_IDS: tuple[str, ...] = tuple(theme.id for theme in THEMES)
+VALID_THEME_NAMES: tuple[str, ...] = tuple(theme.name for theme in THEMES)
+
+DIFFICULTIES: tuple[DifficultySpec, ...] = (
+    DifficultySpec(
+        level=1,
+        label="Beginner",
+        description="Simple objectives, safe environments, minimal obstacles and straightforward solutions.",
+        secondary_count=1,
+        challenge_count=1,
+        complexity_tier="simple",
+    ),
+    DifficultySpec(
+        level=2,
+        label="Easy",
+        description="Minor complications, basic problem-solving and manageable challenges.",
+        secondary_count=1,
+        challenge_count=2,
+        complexity_tier="simple",
+    ),
+    DifficultySpec(
+        level=3,
+        label="Moderate",
+        description="Multiple obstacles, limited resources and strategic decisions.",
+        secondary_count=2,
+        challenge_count=2,
+        complexity_tier="moderate",
+    ),
+    DifficultySpec(
+        level=4,
+        label="Hard",
+        description="Complex objectives, dangerous environments, time constraints and unexpected complications.",
+        secondary_count=3,
+        challenge_count=3,
+        complexity_tier="complex",
+    ),
+    DifficultySpec(
+        level=5,
+        label="Extreme",
+        description="Multiple interconnected challenges, critical resource limitations, difficult decisions and significant consequences.",
+        secondary_count=3,
+        challenge_count=3,
+        complexity_tier="complex",
+    ),
+)
+
+DIFFICULTY_BY_LEVEL: dict[int, DifficultySpec] = {
+    spec.level: spec for spec in DIFFICULTIES
+}
