@@ -52,6 +52,8 @@ class DifficultySpec:
     secondary_count: int
     challenge_count: int
     complexity_tier: str  # "simple" | "moderate" | "complex"
+    stakes_note: str
+    pressure_note: str
 
 
 THEMES: tuple[ThemeSpec, ...] = (
@@ -120,14 +122,18 @@ DIFFICULTIES: tuple[DifficultySpec, ...] = (
         secondary_count=1,
         challenge_count=1,
         complexity_tier="simple",
+        stakes_note="Conditions are calm and predictable, giving your crew plenty of room to complete the task methodically.",
+        pressure_note="No strict deadline applies, and standard backup support remains available throughout.",
     ),
     DifficultySpec(
         level=2,
         label="Easy",
         description="Minor complications, basic problem-solving and manageable challenges.",
-        secondary_count=1,
+        secondary_count=2,
         challenge_count=2,
         complexity_tier="simple",
+        stakes_note="Minor technical and environmental complications require steady coordination and basic problem-solving.",
+        pressure_note="Plan to wrap up before the next routine communications window rotates out of range.",
     ),
     DifficultySpec(
         level=3,
@@ -136,6 +142,8 @@ DIFFICULTIES: tuple[DifficultySpec, ...] = (
         secondary_count=2,
         challenge_count=2,
         complexity_tier="moderate",
+        stakes_note="Supplies are limited and competing priorities force careful planning before each major step.",
+        pressure_note="Conditions are worsening gradually, leaving a narrow but manageable window to finish cleanly.",
     ),
     DifficultySpec(
         level=4,
@@ -144,6 +152,8 @@ DIFFICULTIES: tuple[DifficultySpec, ...] = (
         secondary_count=3,
         challenge_count=3,
         complexity_tier="complex",
+        stakes_note="The environment is actively hazardous, and interconnected setbacks leave very little margin for error.",
+        pressure_note="A strict countdown is running, so every delay raises the risk to both crew and mission assets.",
     ),
     DifficultySpec(
         level=5,
@@ -152,6 +162,8 @@ DIFFICULTIES: tuple[DifficultySpec, ...] = (
         secondary_count=3,
         challenge_count=3,
         complexity_tier="complex",
+        stakes_note="Resources are at critical lows, and difficult strategic choices carry lasting consequences for everyone involved.",
+        pressure_note="Immediate action is required under severe time pressure with no fleet backup available in time.",
     ),
 )
 

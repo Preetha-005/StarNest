@@ -123,13 +123,19 @@ def test_generate_accepts_full_theme_name(client: TestClient) -> None:
 
 def test_history_keeps_latest_five_in_newest_first_order(client: TestClient) -> None:
     created_ids = []
+    scenario_ids = []
     for _ in range(7):
         res = client.post(
             "/api/missions/generate",
             json={"theme": "exploration", "difficulty": 4},
         )
         assert res.status_code == 201
-        created_ids.append(res.json()["id"])
+        body = res.json()
+        created_ids.append(body["id"])
+        scenario_ids.append(body["scenario_id"])
+
+    # First 6 calls with identical inputs use all 6 distinct scenarios.
+    assert len(set(scenario_ids[:6])) == 6
 
     history_res = client.get("/api/missions/history")
     assert history_res.status_code == 200

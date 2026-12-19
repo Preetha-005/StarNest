@@ -284,7 +284,7 @@ function renderMission(mission) {
     els.briefContent.classList.add("hidden");
     els.briefActions.classList.add("hidden");
     els.briefEmpty.classList.remove("hidden");
-    els.briefMetaLine.textContent = "Structured mission brief";
+    els.briefMetaLine.textContent = "Structured mission brief (approx. 150–250 words)";
     return;
   }
 

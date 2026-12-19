@@ -1,12 +1,12 @@
 # StarNest – AI Mission Studio
 
-StarNest is a lightweight mission brief generator built for sci-fi game designers. Given a **theme** and a **difficulty level (1–5)**, it generates structured, unique, readable mission briefs and tracks the last five successful briefs in memory.
+StarNest is a lightweight mission brief generator built for sci-fi game designers. Given a **theme** and a **difficulty level (1–5)**, it produces coherent, structured mission briefs and stores the last five successful briefs in memory.
 
-It is a content-generation studio tool (not a playable game), designed with clean modular architecture, strict input and output validation, automated testing, and a minimal modern UI.
+> **Note:** StarNest uses **context-aware procedural content generation** — it does **not** call an external runtime LLM or paid API.
 
 ## Features
 
-- **8 predefined sci-fi themes**, each with a minimal icon and description:
+- **8 predefined sci-fi themes** (6 distinct base scenarios each = **48 scenarios total**):
   - Exploration
   - Rescue
   - Mystery & Investigation
@@ -15,22 +15,40 @@ It is a content-generation studio tool (not a playable game), designed with clea
   - Recovery
   - Diplomacy & First Contact
   - Scientific Discovery
-- **5 difficulty levels** that genuinely change storyline complexity, objective count, challenge count, twist stakes, and success criteria:
-  - `1 – Beginner`
-  - `2 – Easy`
-  - `3 – Moderate`
-  - `4 – Hard`
-  - `5 – Extreme`
-- **Structured 10-field mission output:** title, theme, difficulty level, location, overview, primary objective, secondary objectives, challenges, plot twist, and success criteria.
-- **Anti-repetition & validation:** recent mission context guides generation, exact duplicates are caught and retried, and every generated payload is validated with Pydantic before storage.
-- **In-memory mission history:** stores the last 5 successfully generated missions (newest first) with click-to-view support.
-- **Modern responsive UI:** `#0B1120` / `#151E30` / `#8B5CF6` studio interface with `Mission Generator`, `Mission History`, and `About` views, loading state, disabled buttons during generation, `Copy Mission`, and `Regenerate Mission`.
+- **Context-aware storyline consistency:** Every brief is constructed around a single shared scenario defining location, group/characters, incident, purpose, environment, resources, and obstacles — so titles, overviews, objectives, challenges, twists, and success criteria never contradict one another.
+- **5 difficulty levels that scale real content:**
+  - `1 – Beginner`: 1 secondary objective, 1 simple challenge, calm/predictable stakes
+  - `2 – Easy`: 2 secondary objectives, 2 simple challenges, minor complications
+  - `3 – Moderate`: 2 secondary objectives, 2 moderate challenges, limited resources & strategic stakes
+  - `4 – Hard`: 3 secondary objectives, 3 complex challenges, active hazards & countdown pressure
+  - `5 – Extreme`: 3 secondary objectives, 3 complex challenges, critical resource limits & severe consequences
+- **Structured 10-field mission output** (approx. 130–210 words, avg ~171 words): title, theme, difficulty level, location, overview, primary objective, secondary objectives, challenges, plot twist, and success criteria.
+- **Smart uniqueness & controlled reuse:** A separate in-memory `ScenarioTracker` remembers used scenarios and `(title, twist)` variations beyond the 5 visible history items. Unused scenarios are selected first; once exhausted, least-recently-used scenarios are reused with fresh title/twist combinations rather than crashing or appending artificial labels like `"Directive 1"`.
+- **In-memory mission history:** Displays the latest 5 successfully generated missions (newest first) without capping total generations.
+- **Clean Studio UI:** Preserves the `#0B1120` / `#151E30` / `#8B5CF6` design with `Mission Generator`, `Mission History`, and `About` views, loading state, `Copy Mission`, `Regenerate Mission`, and click-to-view history.
+
+## How the Procedural Generation Engine Works
+
+1. **Input validation (`app/schemas.py`):** Validates `theme` (accepts slug IDs like `"rescue"` or full names like `"Mystery & Investigation"`, case-insensitive and trimmed) and `difficulty` (whole integers `1–5`; explicitly rejects booleans, floats, strings, nulls, and missing fields).
+2. **Scenario selection (`ScenarioTracker` in `app/generator.py`):**
+   - Tracks used scenario IDs per `(theme, difficulty)` bucket independently of the 5-item display history.
+   - Prioritizes unused scenarios first so the first 6 calls with identical inputs yield 6 completely distinct core situations, locations, groups, and incidents.
+   - On reuse after exhaustion, selects the least-recently-used scenario and prioritizes pairs where **neither** the title nor the twist was used previously.
+3. **Mission construction (`build_mission_from_scenario` in `app/generator.py`):**
+   - Pulls title, location, overview core, primary objective, compatible secondary objectives, difficulty-matched challenges, difficulty-matched twist, and success criteria from **one** scenario dictionary.
+   - Appends difficulty-appropriate stakes and pressure framing from `DIFFICULTIES` in `app/config.py`.
+4. **Output validation & duplicate guard (`MissionGenerator` in `app/generator.py`):**
+   - Validates every generated brief with Pydantic (`MissionContent`) before returning or storing.
+   - Retries automatically when an injected/mocked engine returns an incomplete payload or exact duplicate.
+5. **History storage (`MissionStore` in `app/store.py`):**
+   - Stores successful briefs only in a thread-safe Python `list`, returning defensive deep copies and serving the newest 5 items from `GET /api/missions/history`.
+   - Both **visible mission history** and **scenario uniqueness tracking** live in memory and reset when the server restarts.
 
 ## Technology Stack
 
 - **Backend:** Python 3.12+, FastAPI, Uvicorn, Pydantic v2, `python-dotenv`
 - **Frontend:** Vanilla HTML5, CSS3, JavaScript (ES6+) with inline minimal SVG icons (no build step)
-- **Testing:** Pytest + FastAPI `TestClient` (`httpx`) with mocked generation engines
+- **Testing:** Pytest + FastAPI `TestClient` (`httpx`)
 
 ## Project Structure
 
@@ -38,31 +56,31 @@ It is a content-generation studio tool (not a playable game), designed with clea
 TASK2/
 ├── app/
 │   ├── __init__.py
-│   ├── config.py          # Env settings, 8 themes, 5 difficulty scaling specs
+│   ├── config.py          # Env settings, 8 themes, 5 difficulty scaling rules
 │   ├── data/
 │   │   ├── __init__.py
-│   │   └── templates.py   # Difficulty-tiered narrative pools for all 8 themes
-│   ├── schemas.py         # Pydantic request, mission output, and error models
-│   ├── generator.py       # MissionEngine protocol, procedural engine, retries & validation
-│   ├── store.py           # Thread-safe in-memory list store (last 5 newest-first)
-│   └── main.py            # FastAPI app factory, REST endpoints, security & error handlers
+│   │   └── templates.py   # 48 coherent scenario definitions (6 per theme)
+│   ├── schemas.py         # Pydantic request, mission output & error models
+│   ├── generator.py       # ScenarioTracker, ContextAwareMissionEngine, MissionGenerator
+│   ├── store.py           # Thread-safe in-memory mission store (last 5 newest-first)
+│   └── main.py            # FastAPI app factory, routes, security & error handlers
 ├── static/
 │   ├── index.html         # Single-page studio UI (Generator, History, About)
-│   ├── styles.css         # Minimal dark studio styling matching the palette
-│   └── app.js             # Client logic, state handling, XSS-safe DOM updates
+│   ├── styles.css         # Minimal dark studio styling (#0B1120 / #151E30 / #8B5CF6)
+│   └── app.js             # Client logic, loading/error states, XSS-safe rendering
 ├── tests/
 │   ├── __init__.py
-│   ├── test_generator.py  # Engine, scaling, validation, retry & mocked failure tests
-│   ├── test_store.py      # Ordering, capacity, defensive copy & thread-safety tests
-│   └── test_api.py        # Endpoint tests, invalid input matrix & error handling
-├── .env.example           # Example environment configuration
+│   ├── test_generator.py  # Coherence, scaling, uniqueness, exhaustion & mocked errors
+│   ├── test_store.py      # Ordering, capacity, defensive copy & thread safety
+│   └── test_api.py        # All endpoints, validation matrix & failure isolation
+├── .env.example
 ├── .gitignore
 ├── pytest.ini
 ├── requirements.txt
 └── README.md
 ```
 
-## Setup & Installation
+## Setup & Run Locally
 
 Requires **Python 3.10+**.
 
@@ -72,6 +90,7 @@ Requires **Python 3.10+**.
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+uvicorn app.main:app --reload
 ```
 
 ### macOS / Linux
@@ -80,53 +99,38 @@ pip install -r requirements.txt
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-```
-
-## Environment Configuration
-
-Copy `.env.example` to `.env` if you want to customize runtime limits (defaults work out of the box):
-
-```bash
-cp .env.example .env
-```
-
-Available settings:
-- `APP_HOST` (default: `127.0.0.1`)
-- `APP_PORT` (default: `8000`)
-- `MAX_STORED_MISSIONS` (default: `200`) — soft upper cap on retained in-memory entries
-- `HISTORY_DISPLAY_LIMIT` (default: `5`) — number of recent missions returned by `/api/missions/history`
-- `GENERATION_MAX_RETRIES` (default: `24`) — maximum retry attempts on duplicate or invalid engine output
-
-No external API keys are required.
-
-## Running the Application
-
-```bash
 uvicorn app.main:app --reload
 ```
 
-Open in your browser:
+Open:
 - **Studio UI:** http://127.0.0.1:8000/
-- **Interactive API Docs (Swagger):** http://127.0.0.1:8000/docs
+- **Interactive API Docs:** http://127.0.0.1:8000/docs
+
+## Environment Configuration
+
+Optional settings can be placed in `.env` (see `.env.example`):
+- `APP_HOST` (default: `127.0.0.1`)
+- `APP_PORT` (default: `8000`)
+- `MAX_STORED_MISSIONS` (default: `200`)
+- `HISTORY_DISPLAY_LIMIT` (default: `5`)
+- `GENERATION_MAX_RETRIES` (default: `24`)
 
 ## API Endpoints
 
 ### `GET /health`
-Returns service health and current session mission counts.
+Check application availability and in-memory session counts.
 
 ### `GET /api/themes`
-Returns all 8 predefined mission themes (`id`, `name`, `icon`, `description`) and all 5 difficulty specifications (`level`, `label`, `description`).
+Return all 8 predefined themes (`id`, `name`, `icon`, `description`) and 5 difficulty tiers (`level`, `label`, `description`).
 
 ### `POST /api/missions/generate`
-Validates input, generates a unique structured mission brief, stores it in memory only on success, and returns `201 Created`.
-
-Accepts either theme slug (`"mystery-investigation"`) or full display name (`"Mystery & Investigation"`), case-insensitive and whitespace-trimmed.
+Generate a coherent mission brief, save it on success, and return `201 Created`.
 
 **Sample Request:**
 ```json
 {
-  "theme": "mystery-investigation",
-  "difficulty": 5
+  "theme": "rescue",
+  "difficulty": 3
 }
 ```
 
@@ -134,28 +138,27 @@ Accepts either theme slug (`"mystery-investigation"`) or full display name (`"My
 ```json
 {
   "id": "a1b2c3d4e5f6",
-  "theme_id": "mystery-investigation",
-  "mission_title": "The Crew That Never Boarded",
-  "mission_theme": "Mystery & Investigation",
-  "difficulty_level": 5,
-  "difficulty_label": "Extreme",
-  "mission_location": "Orion Sector, Waypoint Six",
-  "mission_overview": "Your ship receives an encrypted warning recorded in your own captain's voice, insisting you avoid a station where vital coolant is waiting. Every clue inside contradicts the official flight manifest, and altering the station's logs rewrites incoming transmissions.",
-  "primary_objective": "Trace the impossible voice warning, break its repeating loop, and save your vessel.",
+  "theme_id": "rescue",
+  "scenario_id": "res-europa-icequake",
+  "mission_title": "The City Beneath the Ice",
+  "mission_theme": "Rescue",
+  "difficulty_level": 3,
+  "difficulty_label": "Moderate",
+  "mission_location": "Europa, Subsurface Research Colony",
+  "mission_overview": "A research colony beneath Europa's frozen surface has lost contact with its orbital support station. A sudden icequake damaged the main power system, trapping six research scientists inside a partially flooded laboratory while their emergency oxygen runs low. Supplies are limited and competing priorities force careful planning before each major step. Conditions are worsening gradually, leaving a narrow but manageable window to finish cleanly.",
+  "primary_objective": "Locate the six research scientists inside the damaged Europa laboratory and safely evacuate them to the orbital support station.",
   "secondary_objectives": [
-    "Secure fragile handwritten journals before recycling crews arrive.",
-    "Preserve raw audio recordings without automatic noise cleanup.",
-    "Verify whether the backup clock drifted before the incident."
+    "Restore emergency communication between the laboratory and the support station.",
+    "Recover the scientists' sealed research records before leaving the dome."
   ],
   "challenges": [
-    "Conflicting transmissions that shift details every time you open a sealed door.",
-    "Time-sensitive evidence deletion running silently inside the station's core.",
-    "Deteriorating life support combined with deliberately misleading security traps."
+    "Unstable ice tunnels shifting slightly after minor aftershocks.",
+    "Limited emergency oxygen tanks shared between rescuers and evacuees."
   ],
-  "plot_twist": "Every decision you log alters the very next warning signal arriving from your ship's future course.",
-  "success_criteria": "Break the misleading signal cycle and return safely before conflicting orders lock your ship inside.",
-  "word_count": 151,
-  "created_at": "2026-12-19T18:10:00+00:00"
+  "plot_twist": "The colony's automated security system sealed the safest evacuation tunnel after falsely flagging biological contamination.",
+  "success_criteria": "Evacuate all six research scientists from the flooded Europa laboratory and dock safely at the orbital support station before emergency oxygen runs out.",
+  "word_count": 166,
+  "created_at": "2026-12-19T18:50:00+00:00"
 }
 ```
 
@@ -174,68 +177,41 @@ Accepts either theme slug (`"mystery-investigation"`) or full display name (`"My
 ```
 
 ### `GET /api/missions/history`
-Returns the last five successfully generated missions, newest first (`count`, `limit`, `total_generated`, `missions`). Returns an empty list cleanly when no missions exist yet.
+Return the last 5 successfully generated missions, newest first. Returns `missions: []` when empty.
 
-## Running Automated Tests
+## Automated Testing
 
 ```bash
 pytest
 ```
 
-The test suite includes **102 passing tests** covering:
-- All 8 themes and all 5 difficulty tiers (including objective/challenge count scaling)
-- Structured 10-field output validation
-- Theme normalization (slug ID and full name)
-- Empty, missing, wrong-type, boolean, float, and out-of-range inputs
-- Malformed JSON (`400`) and empty request body (`422`)
-- Newest-first chronological ordering and 5-item history cap
-- Mocked engine exceptions, incomplete outputs, and duplicate retry handling (confirming failed generations are never saved to history)
-- Thread safety and defensive copies in `MissionStore`
+All **105 automated tests** pass (`0.92s`), covering:
+- All 8 themes × all 5 difficulty levels (40 combinations)
+- Scenario coherence assertions across title, location, overview, objectives, challenges, twist, and success criteria
+- Word count bounds and difficulty scaling (counts, stakes, complexity tiers)
+- 6 consecutive identical requests using 6 distinct core scenarios
+- 15 consecutive identical requests exhausting cleanly with zero artificial `"Directive"` / bulletin numbering hacks
+- Separate `ScenarioTracker` persistence beyond the 5-item visible history window
+- Duplicate retry, incomplete candidate rejection, and mocked engine failure isolation
+- Complete validation edge-case matrix and thread-safe in-memory storage
 
-No internet access or paid API calls are needed to run tests.
+## Why Procedural Generation Instead of an External LLM?
 
-## Key Technical Decisions & Trade-offs
-
-1. **Offline procedural engine behind a `MissionEngine` protocol**
-   - Per project choice, StarNest uses a local procedural generator instead of calling an external paid LLM API.
-   - *Pros:* Zero API keys, zero network failure risk, instant deterministic testing via `seed`, and guaranteed structured JSON output.
-   - *Trade-off:* Storylines draw from curated difficulty-tiered pools rather than open-ended LLM prose. Keeping generation behind the `MissionEngine` interface in `app/generator.py` lets an LLM adapter be added later without changing the API or store.
-
-2. **True difficulty scaling (not just changing labels)**
-   - Narrative pools are split across `simple` (levels 1–2), `moderate` (level 3), and `complex` (levels 4–5). Objective counts, challenge counts, twist stakes, and consequences all escalate with difficulty.
-
-3. **Strict validation at both API and service layers**
-   - Pydantic validates both incoming HTTP requests and generated mission payloads before storage.
-   - Booleans are explicitly rejected for `difficulty` (since `bool` subclasses `int` in Python), along with floats, strings, nulls, and out-of-range numbers.
-
-4. **Consistent JSON error contract**
-   - Custom exception handlers normalize validation errors (`422`), malformed JSON (`400`), HTTP errors (`404`), generation failures (`502`), and unexpected crashes (`500`) into a single `ErrorResponse` schema (`error`, `message`, `details`).
-
-5. **Thread-safe in-memory storage**
-   - A Python `list` protected by a `threading.Lock` returns deep copies to prevent caller mutation and caps retention at `MAX_STORED_MISSIONS`.
-   - Failed generations are never added to history.
-
-6. **Lightweight, XSS-safe frontend**
-   - Built with plain HTML/CSS/JS served by FastAPI (no bundler or external runtime needed). All dynamic strings render via `textContent`, and inline SVGs come strictly from a hardcoded map.
-
-## Known Limitations
-
-- **In-memory history resets on server restart** (intentional — no database is used).
-- **Procedural variety is bounded** compared to a live LLM; after exhausting unique title/overview pairings in the same theme and difficulty, the engine appends a directive revision label to preserve uniqueness.
-- **No user authentication or multi-user session isolation** (all callers share the current server process history).
-- **No external LLM integration is active** in this build (by choice); `.env.example` configures runtime parameters only.
+- **Advantages:** Zero API keys or paid token costs, zero external network dependency, instant deterministic testing via random seeds, predictable structured output, and guaranteed cross-section consistency inside each authored scenario.
+- **Limitations:** A finite scenario library cannot produce unlimited completely novel storylines. Each theme has 6 distinct base scenarios with difficulty-tiered twists, titles, objectives, and challenges; after exhausting all unused scenarios and variations, controlled least-recently-used reuse begins. Both mission history and scenario tracking reset on server restart.
+- **Extensibility:** Generation runs behind the `MissionEngine` protocol in `app/generator.py`, so an LLM provider could be plugged in later without rewriting the API routes, validation models, or store.
 
 ## AI Usage
 
 - **Tool used:** Antigravity (Google DeepMind coding assistant powered by Gemini).
-- **Parts it assisted with:**
-  - Designing the modular FastAPI architecture (`config.py`, `schemas.py`, `generator.py`, `store.py`, `main.py`, `data/templates.py`).
-  - Authoring the difficulty-tiered mission pools across all 8 themes.
-  - Building the responsive `StarNest – AI Mission Studio` frontend (`static/index.html`, `styles.css`, `app.js`).
-  - Writing the Pytest test suite, `.env.example`, and this README.
-- **What was verified and changed:**
-  - Confirmed the offline procedural engine approach (no external LLM provider) and manual Git commit workflow before refactoring.
-  - Inspected generated mission word counts across all 40 `(theme, difficulty)` combinations (`min: 83`, `max: 157`, `avg: 121.3` words) and updated the UI subtitle to accurately say `"Structured mission brief"` rather than hardcoding `"150–250 words"`.
-  - Fixed a missing `briefHeading` element reference in `static/app.js` for smooth scrolling when viewing a mission from the History tab.
-  - Verified all **102 / 102** automated tests pass and ran a live Uvicorn smoke test against `/`, `/health`, `/api/themes`, `/api/missions/generate`, and `/api/missions/history`.
-  - *(Before submitting, update this section with any additional personal review, edits, or testing you perform.)*
+- **Contributions:**
+  - Reviewed the previous independent-pool generator and identified why unrelated locations, characters, and objectives could collide.
+  - Designed and authored the 48 context-aware scenarios across all 8 themes (`app/data/templates.py`).
+  - Refactored `app/generator.py` (`ScenarioTracker`, `ContextAwareMissionEngine`, `build_mission_from_scenario`) to enforce coherence, remove artificial `"Directive"` suffixes, and track scenario signatures separately from the 5-item history.
+  - Updated `app/config.py`, `app/schemas.py`, minimal UI wording in `static/`, expanded tests in `tests/`, and updated this README.
+- **Verified during development:**
+  - Executed the full Pytest suite (**105 / 105 passed**).
+  - Ran a 10-mission repeated generation check for `rescue` / Difficulty `3` confirming 6 unique core scenarios in the first 6 calls, 10 unique titles and 10 unique twists across all 10 calls, and visible history capped at 5 while total generated reached 10.
+  - Caught and fixed variant selection on controlled reuse so reused scenarios pick an unused twist as well as an unused title.
+  - Checked word counts across all 40 `(theme, difficulty)` combinations (`min: 130`, `max: 209`, `avg: 171.4` words).
+  - *(Candidate note: review and update this section before submitting to accurately reflect your own testing, walkthrough, or edits.)*

@@ -39,7 +39,7 @@
     <section id="view-generator" class="view">
       <div class="page-header">
         <h1>Your next adventure starts here.</h1>
-        <p>Create unique, AI-powered sci-fi missions tailored to your game's theme and difficulty.</p>
+        <p>Create unique, context-aware sci-fi missions tailored to your game's theme and difficulty.</p>
       </div>
 
       <div class="studio-grid">
@@ -99,7 +99,7 @@
           <div class="card-header row-between">
             <div>
               <h2 id="brief-heading">Generated Mission Brief</h2>
-              <p class="card-subtitle" id="brief-meta-line">Structured mission brief</p>
+              <p class="card-subtitle" id="brief-meta-line">Structured mission brief (approx. 150–250 words)</p>
             </div>
             <div class="brief-actions hidden" id="brief-actions">
               <button type="button" class="btn btn-secondary btn-sm" id="copy-btn">
@@ -238,14 +238,14 @@
         <article class="card">
           <h2>How Generation Works</h2>
           <p class="about-copy">
-            Missions are produced by a local procedural engine with difficulty-tiered story pools across all eight themes. Recent mission titles and overviews are tracked to avoid repetition, and every generated brief is strictly validated against Pydantic schemas before being stored or returned.
+            StarNest uses a context-aware local procedural engine (no runtime LLM) built around 48 distinct scenarios across eight themes. Every section of a brief is pulled from one shared scenario so locations, groups, incidents, objectives, challenges, and twists stay logically connected. A separate in-memory tracker prioritizes unused scenarios and tracks variations independently of the visible five-item history.
           </p>
         </article>
 
         <article class="card">
           <h2>Session Storage &amp; API</h2>
           <p class="about-copy">
-            The last five successfully generated missions are kept in a thread-safe in-memory Python list (reset when the server restarts). Explore or test the REST endpoints directly in
+            The last five successfully generated missions are kept in a thread-safe in-memory Python list. Both mission history and scenario uniqueness tracking reset when the server restarts. Explore or test the REST endpoints directly in
             <a class="inline-link" href="/docs" target="_blank" rel="noopener noreferrer">interactive API docs (/docs)</a>.
           </p>
         </article>

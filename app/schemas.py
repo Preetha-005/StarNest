@@ -136,6 +136,7 @@ class MissionResponse(MissionContent):
 
     id: str
     theme_id: str
+    scenario_id: str = ""
     difficulty_label: str
     word_count: int
     created_at: str

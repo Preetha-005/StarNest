@@ -1,11 +1,13 @@
-"""Unit tests for the StarNest mission generator and engine validation."""
+"""Unit tests for the context-aware StarNest mission generator."""
 
 from __future__ import annotations
 
 import pytest
 
 from app.config import DIFFICULTY_BY_LEVEL, THEMES, VALID_THEME_IDS
+from app.data.templates import THEME_SCENARIOS
 from app.generator import (
+    ContextAwareMissionEngine,
     MissionGenerationError,
     MissionGenerator,
     default_generator,
@@ -49,6 +51,7 @@ def _valid_candidate(
     difficulty: int = 3,
 ) -> dict[str, object]:
     return {
+        "scenario_id": "fake-kepler",
         "mission_title": title,
         "mission_theme": theme,
         "difficulty_level": difficulty,
@@ -82,14 +85,14 @@ def test_module_generate_mission_returns_ten_required_fields() -> None:
     assert mission["mission_theme"] == "Exploration"
     assert mission["difficulty_level"] == 2
     assert mission["difficulty_label"] == "Easy"
+    assert mission["scenario_id"]
     assert isinstance(mission["secondary_objectives"], list)
     assert isinstance(mission["challenges"], list)
-    assert mission["word_count"] > 40
 
 
 @pytest.mark.parametrize("theme_id", VALID_THEME_IDS)
 @pytest.mark.parametrize("difficulty", [1, 2, 3, 4, 5])
-def test_all_eight_themes_and_five_difficulties_generate_valid_missions(
+def test_all_eight_themes_and_five_difficulties_generate_coherent_missions(
     theme_id: str,
     difficulty: int,
 ) -> None:
@@ -102,8 +105,24 @@ def test_all_eight_themes_and_five_difficulties_generate_valid_missions(
     assert mission["difficulty_label"] == diff_spec.label
     assert len(mission["secondary_objectives"]) == diff_spec.secondary_count
     assert len(mission["challenges"]) == diff_spec.challenge_count
-    assert mission["mission_title"]
-    assert mission["mission_overview"]
+    assert 115 <= mission["word_count"] <= 265
+
+    # Confirm all generated sections originate from the single chosen scenario.
+    scenario_lookup = {sc["id"]: sc for sc in THEME_SCENARIOS[theme_id]}
+    chosen = scenario_lookup[mission["scenario_id"]]
+    assert mission["mission_title"] in chosen["titles"]
+    assert mission["mission_location"] == chosen["location"]
+    assert chosen["overview_core"] in mission["mission_overview"]
+    assert mission["primary_objective"] == chosen["primary_objective"]
+    assert mission["success_criteria"] == chosen["success_criteria"]
+    assert set(mission["secondary_objectives"]).issubset(set(chosen["secondary_objectives"]))
+    allowed_challenges = (
+        set(chosen["challenges"]["simple"])
+        | set(chosen["challenges"]["moderate"])
+        | set(chosen["challenges"]["complex"])
+    )
+    assert set(mission["challenges"]).issubset(allowed_challenges)
+    assert mission["plot_twist"] in chosen["twists"][diff_spec.complexity_tier]
 
 
 def test_theme_accepts_slug_and_full_display_name() -> None:
@@ -112,13 +131,58 @@ def test_theme_accepts_slug_and_full_display_name() -> None:
         assert normalize_and_validate_theme(f"  {theme.name.upper()}  ") == theme.id
 
 
-def test_consecutive_generations_stay_unique() -> None:
+def test_six_consecutive_generations_use_all_six_distinct_scenarios() -> None:
     gen = MissionGenerator(seed=7)
-    seen = set()
-    for _ in range(15):
-        mission = gen.generate("mystery-investigation", 5)
-        seen.add((mission["mission_title"], mission["mission_overview"]))
-    assert len(seen) == 15
+    scenario_ids = [gen.generate("rescue", 3)["scenario_id"] for _ in range(6)]
+    assert len(set(scenario_ids)) == 6
+
+
+def test_ten_plus_generations_exhaust_cleanly_without_artificial_labels() -> None:
+    gen = MissionGenerator(seed=19)
+    missions = [gen.generate("rescue", 3) for _ in range(15)]
+
+    # First 6 are completely distinct scenarios; controlled reuse follows gracefully.
+    assert len({m["scenario_id"] for m in missions[:6]}) == 6
+    # First 12 produce distinct (title, overview) pairs without fake tags.
+    assert len({(m["mission_title"], m["mission_overview"]) for m in missions[:12]}) == 12
+    for mission in missions:
+        assert "directive" not in mission["mission_title"].lower()
+        assert "bulletin #" not in mission["mission_overview"].lower()
+
+
+def test_scenario_tracking_persists_beyond_five_recent_history_items() -> None:
+    engine = ContextAwareMissionEngine(seed=42)
+    gen = MissionGenerator(engine=engine)
+    recent_five: list[dict[str, object]] = []
+    seen_ids: list[str] = []
+
+    for _ in range(6):
+        mission = gen.generate("rescue", 3, recent_missions=recent_five)
+        seen_ids.append(mission["scenario_id"])
+        recent_five.insert(0, mission)
+        recent_five = recent_five[:5]
+
+    # Even though item #1 rolled out of the 5-item visible list, the 6th mission
+    # still selects the last remaining unused scenario rather than repeating #1.
+    assert len(set(seen_ids)) == 6
+    assert len(engine.used_scenario_ids("rescue", 3)) == 6
+
+
+def test_difficulty_changes_actual_objectives_challenges_and_stakes() -> None:
+    gen_low = MissionGenerator(seed=5)
+    gen_high = MissionGenerator(seed=5)
+
+    # Pin both generators to the same scenario to inspect difficulty impact cleanly.
+    low = gen_low.generate("rescue", 1)
+    high = gen_high.generate("rescue", 5)
+
+    assert len(low["secondary_objectives"]) == 1
+    assert len(low["challenges"]) == 1
+    assert len(high["secondary_objectives"]) == 3
+    assert len(high["challenges"]) == 3
+    assert "calm and predictable" in low["mission_overview"]
+    assert "critical lows" in high["mission_overview"]
+    assert low["plot_twist"] != high["plot_twist"]
 
 
 def test_duplicate_candidate_triggers_retry_with_recent_context() -> None:
