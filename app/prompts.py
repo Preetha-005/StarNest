@@ -1,7 +1,7 @@
 """Dynamic prompt construction for local Ollama mission generation.
 
 Separates theme-specific guidance, difficulty-specific rules, and recent-mission
-anti-repetition context into clean, compact prompts suitable for Qwen 2.5 3B.
+anti-repetition context into clean, compact prompts suitable for Qwen3 8B.
 """
 
 from __future__ import annotations

@@ -591,7 +591,9 @@ class MissionGenerator:
                 )
                 avoid_note = (
                     f"Previous output was invalid ({str(exc)[:140]}). "
-                    f'Set mission_theme to "{theme_spec.name}" and difficulty_level to {diff_spec.level}.'
+                    f'Set mission_theme to "{theme_spec.name}", difficulty_level to {diff_spec.level}, '
+                    f"include exactly {diff_spec.secondary_count} secondary_objectives and "
+                    f"{diff_spec.challenge_count} challenges."
                 )
                 continue
 

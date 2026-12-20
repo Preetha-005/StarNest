@@ -121,18 +121,30 @@ class MissionContent(BaseModel):
         "primary_objective",
         "plot_twist",
         "success_criteria",
+        mode="before",
     )
     @classmethod
-    def strip_non_empty(cls, value: str) -> str:
+    def strip_before_length_check(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
         cleaned = value.strip()
         if not cleaned:
             raise ValueError("Generated mission field cannot be blank.")
         return cleaned
 
-    @field_validator("secondary_objectives", "challenges")
+    @field_validator("secondary_objectives", "challenges", mode="before")
     @classmethod
-    def validate_list_items(cls, items: list[str]) -> list[str]:
-        cleaned = [item.strip() for item in items if isinstance(item, str) and item.strip()]
+    def validate_list_items(cls, items: object) -> object:
+        if not isinstance(items, list):
+            return items
+        cleaned: list[str] = []
+        for item in items:
+            if not isinstance(item, str):
+                raise ValueError("List items must be text strings.")
+            stripped = item.strip()
+            if not stripped:
+                raise ValueError("List items cannot be blank.")
+            cleaned.append(stripped)
         if not cleaned:
             raise ValueError("List must contain at least one non-empty item.")
         return cleaned
@@ -216,9 +228,9 @@ def validate_matches_request(
     expected_theme_name: str,
     expected_difficulty: int,
 ) -> None:
-    """Verify generated content actually matches requested theme and difficulty.
+    """Verify generated content matches requested theme, difficulty, and item counts.
 
-    Never silently overwrite a mismatched theme or difficulty label to make an
+    Never silently overwrite a mismatched theme, difficulty, or count to make an
     invalid LLM response appear valid.
     """
     actual_theme = content.mission_theme.strip().lower()
@@ -230,6 +242,18 @@ def validate_matches_request(
     if content.difficulty_level != expected_difficulty:
         raise ValueError(
             f"Generated difficulty {content.difficulty_level} did not match requested difficulty {expected_difficulty}."
+        )
+
+    diff_spec = DIFFICULTY_BY_LEVEL[expected_difficulty]
+    if len(content.secondary_objectives) != diff_spec.secondary_count:
+        raise ValueError(
+            f"Expected {diff_spec.secondary_count} secondary objectives for Level {expected_difficulty}, "
+            f"received {len(content.secondary_objectives)}."
+        )
+    if len(content.challenges) != diff_spec.challenge_count:
+        raise ValueError(
+            f"Expected {diff_spec.challenge_count} challenges for Level {expected_difficulty}, "
+            f"received {len(content.challenges)}."
         )
 
 

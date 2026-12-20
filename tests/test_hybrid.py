@@ -283,3 +283,36 @@ def test_health_endpoint_reports_generation_mode_and_model() -> None:
     body = TestClient(app).get("/health").json()
     assert body["generation_mode"] == "hybrid"
     assert body["llm_model"] == "qwen3:8b"
+
+
+def test_whitespace_is_stripped_before_minimum_length_validation() -> None:
+    padded_short_title = _valid_llm_mission(title="   Hi   ")
+    with pytest.raises(ValueError):
+        MissionContent.model_validate(padded_short_title)
+
+    padded_short_overview = _valid_llm_mission(overview="       Too short       ")
+    with pytest.raises(ValueError):
+        MissionContent.model_validate(padded_short_overview)
+
+    blank_list_entry = _valid_llm_mission()
+    blank_list_entry["challenges"] = ["Valid hazard", "   "]
+    with pytest.raises(ValueError):
+        MissionContent.model_validate(blank_list_entry)
+
+
+def test_mismatched_secondary_or_challenge_counts_retry_then_fallback() -> None:
+    wrong_secondary_count = _valid_llm_mission(theme="Rescue", difficulty=4)
+    # Level 4 expects 3 secondary objectives and 3 challenges; stub returns 2 and 2.
+    wrong_challenge_count = _valid_llm_mission(theme="Rescue", difficulty=4)
+    wrong_challenge_count["secondary_objectives"] = ["One", "Two", "Three"]
+
+    stub = StubOllamaClient([wrong_secondary_count, wrong_challenge_count])
+    gen = MissionGenerator(ollama_client=stub, mode="hybrid", llm_max_attempts=2, seed=4)
+
+    result = gen.generate("rescue", 4)
+    assert len(stub.calls) == 2
+    assert "3 secondary_objectives and 3 challenges" in stub.calls[1][1]["content"]
+    assert result["generation_source"] == "procedural"
+    assert len(result["secondary_objectives"]) == 3
+    assert len(result["challenges"]) == 3
+    assert result["fallback_reason"] is not None
