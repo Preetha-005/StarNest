@@ -161,7 +161,6 @@ const els = {
   briefCriteria: document.getElementById("brief-criteria"),
   inlineHistoryEmpty: document.getElementById("inline-history-empty"),
   inlineHistoryList: document.getElementById("inline-history-list"),
-  inlineRefreshBtn: document.getElementById("inline-refresh-btn"),
 };
 
 function showError(title, message) {
@@ -594,15 +593,6 @@ function wireEvents() {
 
   els.copyBtn.addEventListener("click", handleCopy);
   els.downloadBtn.addEventListener("click", handleDownload);
-
-  els.inlineRefreshBtn.addEventListener("click", async () => {
-    try {
-      clearError();
-      await fetchHistory();
-    } catch (err) {
-      showError("Refresh failed", err.message);
-    }
-  });
 }
 
 async function init() {

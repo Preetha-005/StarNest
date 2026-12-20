@@ -60,7 +60,7 @@ OLLAMA_TIMEOUT_SECONDS = _get_float_env("OLLAMA_TIMEOUT_SECONDS", 45.0, minimum=
 OLLAMA_CONNECT_TIMEOUT_SECONDS = _get_float_env("OLLAMA_CONNECT_TIMEOUT_SECONDS", 3.0, minimum=0.5)
 OLLAMA_TEMPERATURE = _get_float_env("OLLAMA_TEMPERATURE", 0.85, minimum=0.0)
 OLLAMA_TOP_P = _get_float_env("OLLAMA_TOP_P", 0.9, minimum=0.1)
-OLLAMA_NUM_PREDICT = _get_int_env("OLLAMA_NUM_PREDICT", 650, minimum=128)
+OLLAMA_NUM_PREDICT = _get_int_env("OLLAMA_NUM_PREDICT", 1024, minimum=128)
 LLM_MAX_ATTEMPTS = _get_int_env("LLM_MAX_ATTEMPTS", 2, minimum=1)
 
 
