@@ -141,7 +141,6 @@ const els = {
   loadingTitle: document.getElementById("loading-title"),
   loadingSub: document.getElementById("loading-sub"),
   briefContent: document.getElementById("brief-content"),
-  briefId: document.getElementById("brief-id"),
   briefLocation: document.getElementById("brief-location"),
   briefDifficultyText: document.getElementById("brief-difficulty-text"),
   briefThreatBars: document.getElementById("brief-threat-bars"),
@@ -149,7 +148,6 @@ const els = {
   briefFallbackNote: document.getElementById("brief-fallback-note"),
   briefBannerIcon: document.getElementById("brief-banner-icon"),
   briefThemeBadge: document.getElementById("brief-theme-badge"),
-  briefMetaLine: document.getElementById("brief-meta-line"),
   briefTitle: document.getElementById("brief-title"),
   briefOverview: document.getElementById("brief-overview"),
   briefPrimary: document.getElementById("brief-primary"),
@@ -161,7 +159,6 @@ const els = {
   briefCriteria: document.getElementById("brief-criteria"),
   inlineHistoryEmpty: document.getElementById("inline-history-empty"),
   inlineHistoryList: document.getElementById("inline-history-list"),
-  inlineRefreshBtn: document.getElementById("inline-refresh-btn"),
 };
 
 function showError(title, message) {
@@ -207,7 +204,7 @@ function setLoading(loading) {
   els.generateLabel.textContent = loading ? "Generating…" : "Generate Mission";
 
   if (loading) {
-    els.briefKicker.textContent = "sketching brief…";
+    els.briefKicker.textContent = "Generating…";
     els.statusDot.classList.remove("ready");
     els.briefEmpty.classList.add("hidden");
     els.briefContent.classList.add("hidden");
@@ -337,7 +334,7 @@ function renderHazards(ul, items) {
 function renderMission(mission) {
   state.activeMission = mission;
   if (!mission) {
-    els.briefKicker.textContent = "board is empty";
+    els.briefKicker.textContent = "Ready";
     els.statusDot.classList.remove("ready");
     els.briefContent.classList.add("hidden");
     els.briefActions.classList.add("hidden");
@@ -354,8 +351,7 @@ function renderMission(mission) {
   void els.briefContent.offsetWidth;
   els.briefContent.style.animation = "";
 
-  els.briefKicker.textContent = `chalked up · ${shortId(mission.id)}`;
-  els.briefId.textContent = shortId(mission.id);
+  els.briefKicker.textContent = "Mission Brief";
   els.briefLocation.textContent = mission.mission_location;
   els.briefDifficultyText.textContent = `L${mission.difficulty_level} ${mission.difficulty_label}`;
 
@@ -385,7 +381,6 @@ function renderMission(mission) {
   els.briefBannerIcon.textContent = "";
   els.briefBannerIcon.appendChild(createIcon(themeSpec ? themeSpec.icon : "target", 24));
   els.briefThemeBadge.textContent = mission.mission_theme;
-  els.briefMetaLine.textContent = `${formatFullTime(mission.created_at)} · ${mission.word_count} words`;
   els.briefTitle.textContent = mission.mission_title;
   els.briefOverview.textContent = mission.mission_overview;
   els.briefPrimary.textContent = mission.primary_objective;
@@ -431,16 +426,11 @@ function buildLogRow(mission) {
   source.className = isLlm ? "log-source is-llm" : "log-source";
   source.textContent = isLlm ? "Local LLM" : "Offline fallback";
 
-  const id = document.createElement("span");
-  id.className = "log-id";
-  id.textContent = shortId(mission.id);
-
   btn.appendChild(title);
   btn.appendChild(tier);
   btn.appendChild(theme);
   btn.appendChild(time);
   btn.appendChild(source);
-  btn.appendChild(id);
 
   btn.addEventListener("click", () => {
     clearError();
@@ -594,15 +584,6 @@ function wireEvents() {
 
   els.copyBtn.addEventListener("click", handleCopy);
   els.downloadBtn.addEventListener("click", handleDownload);
-
-  els.inlineRefreshBtn.addEventListener("click", async () => {
-    try {
-      clearError();
-      await fetchHistory();
-    } catch (err) {
-      showError("Refresh failed", err.message);
-    }
-  });
 }
 
 async function init() {

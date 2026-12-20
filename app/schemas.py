@@ -85,7 +85,7 @@ class MissionRequest(BaseModel):
     def check_difficulty(cls, value: object) -> int:
         if value is None:
             raise ValueError(
-                f"Difficulty level is required and must be a whole number from {MIN_DIFFICULTY} to {MAX_DIFFICULTY}."
+                f"Threat level is required from {MIN_DIFFICULTY} to {MAX_DIFFICULTY}."
             )
         if isinstance(value, str) and not value.strip():
             raise ValueError(

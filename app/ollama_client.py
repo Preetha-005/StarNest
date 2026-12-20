@@ -13,6 +13,7 @@ from app.config import (
     OLLAMA_MODEL,
     OLLAMA_NUM_PREDICT,
     OLLAMA_TEMPERATURE,
+    OLLAMA_THINK,
     OLLAMA_TIMEOUT_SECONDS,
     OLLAMA_TOP_P,
 )
@@ -41,6 +42,7 @@ class OllamaClient:
         temperature: float = OLLAMA_TEMPERATURE,
         top_p: float = OLLAMA_TOP_P,
         num_predict: int = OLLAMA_NUM_PREDICT,
+        think: bool = OLLAMA_THINK,
         http_client: httpx.Client | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
@@ -54,6 +56,7 @@ class OllamaClient:
         self.temperature = temperature
         self.top_p = top_p
         self.num_predict = num_predict
+        self.think = think
         self._injected_client = http_client
 
     def chat_json(
@@ -67,6 +70,7 @@ class OllamaClient:
             "model": self.model,
             "messages": list(messages),
             "stream": False,
+            "think": self.think,
             "format": json_schema,
             "options": {
                 "temperature": self.temperature,

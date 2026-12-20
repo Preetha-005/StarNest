@@ -558,8 +558,8 @@ select option {
 
 .chalk-meta-row {
   display: grid;
-  grid-template-columns: 98px minmax(0, 1.3fr) 190px 145px;
-  gap: 0.65rem 1rem;
+  grid-template-columns: minmax(0, 1.6fr) 190px 145px;
+  gap: 0.65rem 1.2rem;
   padding: 0.9rem 0;
   border-bottom: 1.5px dashed var(--rule);
 }
@@ -663,11 +663,6 @@ select option {
   background: var(--mint);
   padding: 0.14rem 0.55rem;
   border-radius: 999px;
-}
-
-.word-meta {
-  font-size: 0.78rem;
-  color: var(--chalk-dim);
 }
 
 .mission-title {
@@ -927,7 +922,7 @@ select option {
   grid-template-areas:
     "title tier"
     "theme time"
-    "source id";
+    "source source";
   gap: 0.2rem 0.5rem;
   text-align: left;
   font-family: var(--body);

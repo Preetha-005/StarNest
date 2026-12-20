@@ -68,7 +68,7 @@ def _format_validation_error(exc: RequestValidationError) -> tuple[int, ErrorRes
             message = f"Mission theme is required. Choose one of: {', '.join(VALID_THEME_NAMES)}."
         elif err_type == "missing" and field == "difficulty":
             message = (
-                f"Difficulty level is required and must be a whole number from "
+                f"Threat level is required from "
                 f"{MIN_DIFFICULTY} to {MAX_DIFFICULTY}."
             )
         elif err_type == "missing" and field == "request":
@@ -81,7 +81,7 @@ def _format_validation_error(exc: RequestValidationError) -> tuple[int, ErrorRes
     primary = (
         details[0].message
         if len(details) == 1
-        else "Please review the highlighted inputs and try again."
+        else "Please select the input values correctly"
     )
     return (
         status.HTTP_422_UNPROCESSABLE_CONTENT,
