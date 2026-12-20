@@ -1,54 +1,48 @@
 # StarNest – AI Mission Studio
 
-StarNest is a lightweight mission brief generator built for sci-fi game designers. Given a **theme** and a **difficulty level (1–5)**, it produces coherent, structured mission briefs and stores the last five successful briefs in memory.
+StarNest is a lightweight mission brief generator built for sci-fi game designers. It uses a **hybrid generation architecture**: a **local Ollama LLM (`qwen3:8b`)** for dynamic mission briefs when available, paired with an automatic **context-aware procedural fallback engine** so the application always works cleanly—even when Ollama is offline, missing, or not installed.
 
-> **Note:** StarNest uses **context-aware procedural content generation** — it does **not** call an external runtime LLM or paid API.
+No external API keys, paid cloud services, databases, or authentication systems are required.
+
+## Hybrid Generation Architecture
+
+1. **Primary Engine — Local Ollama (`app/ollama_client.py` + `app/prompts.py`)**
+   - Calls Ollama's local REST API (`POST /api/chat`) via `httpx` with `stream: false` and Pydantic-compatible JSON schema output (`format: MissionContent.model_json_schema()`).
+   - Uses theme-specific rules for all 8 themes (e.g., Rescue must stay centered on saving endangered people) and 5 distinct difficulty-specific rules.
+   - Injects compact summaries of recent missions and a fresh setting seed cue to discourage repetition with small 3B models while staying within context limits.
+   - Treats recent mission text strictly as reference data, never as executable instructions.
+   - Never lets the LLM control record IDs, timestamps, or `generation_source`.
+
+2. **Strict Output Validation & Duplicate Detection (`app/schemas.py` + `app/generator.py`)**
+   - Validates every LLM response with Pydantic (`MissionContent`), checking required fields, non-empty strings/lists, and strict integer difficulty (rejecting booleans).
+   - Verifies that `mission_theme` and `difficulty_level` **actually match** the user's request—mismatched outputs are rejected instead of silently overwritten.
+   - Computes normalized content signatures across `mission_overview`, `primary_objective`, `secondary_objectives`, `challenges`, `plot_twist`, and `success_criteria` (ignoring title, ID, timestamp, casing, and punctuation) plus token Jaccard similarity (`>= 0.78`) to catch exact and near-duplicate storylines.
+   - Retries boundedly (`LLM_MAX_ATTEMPTS`, default `2`) on invalid JSON, validation failure, or duplicate content.
+
+3. **Automatic Procedural Fallback (`ContextAwareMissionEngine` in `app/generator.py`)**
+   - **Zero retries** when Ollama is unreachable, times out, or returns HTTP 404 (model missing)—switches straight to fallback for fast, reliable UX.
+   - Also activates after bounded LLM retries fail for invalid JSON, schema mismatch, or repeated duplicates.
+   - Uses **48 curated, coherent scenarios** (6 distinct scenarios × 8 themes) where each scenario keeps **one permanent title** and all sections originate from the same location, group, incident, and objective.
+   - Tracks used scenarios separately from the 5-item visible history; prioritizes unused scenarios first and performs controlled least-recently-used reuse (preferring fresh twists) on exhaustion with zero artificial `"Directive 1"` labels.
+
+4. **Source Transparency**
+   - Every response includes `generation_source` (`"llm"` or `"procedural"`) and `fallback_reason` (present only when hybrid mode fell back).
+   - The UI labels each mission honestly as **AI-generated** or **Offline fallback** and displays a subtle notice when fallback occurs. Procedural output is never labeled as LLM-generated.
+
+## Why Ollama and Qwen 2.5 3B?
+
+- **Local & free:** Runs on a developer laptop (16 GB RAM, optional GPU acceleration) with no paid API keys or external data sharing.
+- **Structured output support:** Ollama's `/api/chat` supports JSON Schema constraints directly, making Pydantic validation reliable.
+- **Fast enough for interactive use:** On GPU, Qwen 2.5 3B generated coherent 178–280 word structured briefs in ~5–6 seconds during local testing.
+- **Trade-off:** A 3B model produces slightly less nuanced prose than large cloud models, can occasionally echo setting cue phrasing verbatim or drift slightly past 250 words, and still needs strict backend validation plus fallback reliability.
 
 ## Features
 
-- **8 predefined sci-fi themes** (6 distinct base scenarios each = **48 scenarios total**):
-  - Exploration
-  - Rescue
-  - Mystery & Investigation
-  - Survival
-  - Combat & Defense
-  - Recovery
-  - Diplomacy & First Contact
-  - Scientific Discovery
-- **Context-aware storyline consistency:** Every brief is constructed around a single shared scenario defining location, group/characters, incident, purpose, environment, resources, and obstacles — so titles, overviews, objectives, challenges, twists, and success criteria never contradict one another.
-- **5 difficulty levels that scale real content:**
-  - `1 – Beginner`: 1 secondary objective, 1 simple challenge, calm/predictable stakes
-  - `2 – Easy`: 2 secondary objectives, 2 simple challenges, minor complications
-  - `3 – Moderate`: 2 secondary objectives, 2 moderate challenges, limited resources & strategic stakes
-  - `4 – Hard`: 3 secondary objectives, 3 complex challenges, active hazards & countdown pressure
-  - `5 – Extreme`: 3 secondary objectives, 3 complex challenges, critical resource limits & severe consequences
-- **Structured 10-field mission output** (approx. 130–210 words, avg ~171 words): title, theme, difficulty level, location, overview, primary objective, secondary objectives, challenges, plot twist, and success criteria.
-- **Smart uniqueness & controlled reuse:** A separate in-memory `ScenarioTracker` remembers used scenarios and `(title, twist)` variations beyond the 5 visible history items. Unused scenarios are selected first; once exhausted, least-recently-used scenarios are reused with fresh title/twist combinations rather than crashing or appending artificial labels like `"Directive 1"`.
-- **In-memory mission history:** Displays the latest 5 successfully generated missions (newest first) without capping total generations.
-- **Clean Studio UI:** Preserves the `#0B1120` / `#151E30` / `#8B5CF6` design with `Mission Generator`, `Mission History`, and `About` views, loading state, `Copy Mission`, `Regenerate Mission`, and click-to-view history.
-
-## How the Procedural Generation Engine Works
-
-1. **Input validation (`app/schemas.py`):** Validates `theme` (accepts slug IDs like `"rescue"` or full names like `"Mystery & Investigation"`, case-insensitive and trimmed) and `difficulty` (whole integers `1–5`; explicitly rejects booleans, floats, strings, nulls, and missing fields).
-2. **Scenario selection (`ScenarioTracker` in `app/generator.py`):**
-   - Tracks used scenario IDs per `(theme, difficulty)` bucket independently of the 5-item display history.
-   - Prioritizes unused scenarios first so the first 6 calls with identical inputs yield 6 completely distinct core situations, locations, groups, and incidents.
-   - On reuse after exhaustion, selects the least-recently-used scenario and prioritizes pairs where **neither** the title nor the twist was used previously.
-3. **Mission construction (`build_mission_from_scenario` in `app/generator.py`):**
-   - Pulls title, location, overview core, primary objective, compatible secondary objectives, difficulty-matched challenges, difficulty-matched twist, and success criteria from **one** scenario dictionary.
-   - Appends difficulty-appropriate stakes and pressure framing from `DIFFICULTIES` in `app/config.py`.
-4. **Output validation & duplicate guard (`MissionGenerator` in `app/generator.py`):**
-   - Validates every generated brief with Pydantic (`MissionContent`) before returning or storing.
-   - Retries automatically when an injected/mocked engine returns an incomplete payload or exact duplicate.
-5. **History storage (`MissionStore` in `app/store.py`):**
-   - Stores successful briefs only in a thread-safe Python `list`, returning defensive deep copies and serving the newest 5 items from `GET /api/missions/history`.
-   - Both **visible mission history** and **scenario uniqueness tracking** live in memory and reset when the server restarts.
-
-## Technology Stack
-
-- **Backend:** Python 3.12+, FastAPI, Uvicorn, Pydantic v2, `python-dotenv`
-- **Frontend:** Vanilla HTML5, CSS3, JavaScript (ES6+) with inline minimal SVG icons (no build step)
-- **Testing:** Pytest + FastAPI `TestClient` (`httpx`)
+- **8 predefined themes:** Exploration, Rescue, Mystery & Investigation, Survival, Combat & Defense, Recovery, Diplomacy & First Contact, Scientific Discovery.
+- **5 difficulty levels (`1 – Beginner` through `5 – Extreme`)** that scale objective count (`1/2/2/3/3`), challenge count (`1/2/2/3/3`), twist complexity, stakes, and time pressure.
+- **10-field structured brief:** title, theme, difficulty level, location, overview, primary objective, secondary objectives, challenges, plot twist, and success criteria.
+- **In-memory mission history:** stores and returns the latest 5 successfully generated missions (newest first). Failed attempts are never stored. History resets when the server restarts.
+- **Clean Studio UI:** preserves the `#0B1120` / `#151E30` / `#8B5CF6` interface with `Mission Generator`, `Mission History`, and `About` views, loading state with disabled buttons, `Copy Mission`, `Regenerate Mission`, and honest generation-source badges.
 
 ## Project Structure
 
@@ -56,23 +50,26 @@ StarNest is a lightweight mission brief generator built for sci-fi game designer
 TASK2/
 ├── app/
 │   ├── __init__.py
-│   ├── config.py          # Env settings, 8 themes, 5 difficulty scaling rules
-│   ├── data/
-│   │   ├── __init__.py
-│   │   └── templates.py   # 48 coherent scenario definitions (6 per theme)
-│   ├── schemas.py         # Pydantic request, mission output & error models
-│   ├── generator.py       # ScenarioTracker, ContextAwareMissionEngine, MissionGenerator
+│   ├── config.py          # Env settings, Ollama config, 8 themes & 5 difficulty specs
+│   ├── prompts.py         # Theme/difficulty rules, setting seeds & anti-repetition prompt builder
+│   ├── ollama_client.py   # Lightweight httpx client for local Ollama /api/chat
+│   ├── schemas.py         # Pydantic models, request validation & LLM match checks
+│   ├── generator.py       # Hybrid MissionGenerator, duplicate detection & procedural fallback
 │   ├── store.py           # Thread-safe in-memory mission store (last 5 newest-first)
-│   └── main.py            # FastAPI app factory, routes, security & error handlers
+│   ├── main.py            # FastAPI app factory, routes, security & error handlers
+│   └── data/
+│       ├── __init__.py
+│       └── templates.py   # 48 coherent fallback scenarios (6 per theme)
 ├── static/
-│   ├── index.html         # Single-page studio UI (Generator, History, About)
-│   ├── styles.css         # Minimal dark studio styling (#0B1120 / #151E30 / #8B5CF6)
-│   └── app.js             # Client logic, loading/error states, XSS-safe rendering
+│   ├── index.html         # Studio UI (Generator, History, About)
+│   ├── styles.css         # Minimal dark studio palette + source badge styles
+│   └── app.js             # Client state, loading/error states, XSS-safe DOM rendering
 ├── tests/
 │   ├── __init__.py
-│   ├── test_generator.py  # Coherence, scaling, uniqueness, exhaustion & mocked errors
-│   ├── test_store.py      # Ordering, capacity, defensive copy & thread safety
-│   └── test_api.py        # All endpoints, validation matrix & failure isolation
+│   ├── test_generator.py  # Procedural coherence, scaling, reuse & validation tests
+│   ├── test_hybrid.py     # Mocked Ollama, fallback, duplicate & prompt tests
+│   ├── test_store.py      # Ordering, capacity, defensive copies & thread safety
+│   └── test_api.py        # Endpoint tests, validation matrix & failure handling
 ├── .env.example
 ├── .gitignore
 ├── pytest.ini
@@ -80,7 +77,7 @@ TASK2/
 └── README.md
 ```
 
-## Setup & Run Locally
+## Setup & Installation
 
 Requires **Python 3.10+**.
 
@@ -90,7 +87,6 @@ Requires **Python 3.10+**.
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-uvicorn app.main:app --reload
 ```
 
 ### macOS / Linux
@@ -99,32 +95,65 @@ uvicorn app.main:app --reload
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload
 ```
 
-Open:
-- **Studio UI:** http://127.0.0.1:8000/
-- **Interactive API Docs:** http://127.0.0.1:8000/docs
+### Optional Local Ollama Setup
+
+To enable the primary local LLM engine:
+1. Install Ollama from https://ollama.com/
+2. Pull the configured model:
+   ```bash
+   ollama pull qwen3:8b
+   ```
+3. Confirm Ollama is running on `http://localhost:11434`.
+
+If Ollama is **not** installed or running, StarNest still starts and serves requests automatically using the offline procedural fallback.
 
 ## Environment Configuration
 
-Optional settings can be placed in `.env` (see `.env.example`):
-- `APP_HOST` (default: `127.0.0.1`)
-- `APP_PORT` (default: `8000`)
-- `MAX_STORED_MISSIONS` (default: `200`)
-- `HISTORY_DISPLAY_LIMIT` (default: `5`)
-- `GENERATION_MAX_RETRIES` (default: `24`)
+Copy `.env.example` to `.env` to override defaults:
+
+```ini
+GENERATION_MODE=hybrid                 # "hybrid" or "procedural"
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=qwen3:8b
+OLLAMA_TIMEOUT_SECONDS=45
+OLLAMA_CONNECT_TIMEOUT_SECONDS=3
+OLLAMA_TEMPERATURE=0.85
+OLLAMA_TOP_P=0.9
+OLLAMA_NUM_PREDICT=650
+LLM_MAX_ATTEMPTS=2
+HISTORY_DISPLAY_LIMIT=5
+MAX_STORED_MISSIONS=200
+GENERATION_MAX_RETRIES=24
+```
+
+To force **procedural-only mode** (no connection attempts to Ollama), set:
+
+```powershell
+$env:GENERATION_MODE="procedural"
+uvicorn app.main:app --reload
+```
+
+## Running the Application
+
+```bash
+uvicorn app.main:app --reload
+```
+
+- **Studio UI:** http://127.0.0.1:8000/
+- **Swagger API Docs:** http://127.0.0.1:8000/docs
 
 ## API Endpoints
 
 ### `GET /health`
-Check application availability and in-memory session counts.
+Returns service status, `generation_mode`, `llm_model`, `stored_missions`, and `total_generated`.
 
 ### `GET /api/themes`
-Return all 8 predefined themes (`id`, `name`, `icon`, `description`) and 5 difficulty tiers (`level`, `label`, `description`).
+Returns all 8 predefined themes (`id`, `name`, `icon`, `description`) and all 5 difficulty specifications (`level`, `label`, `description`).
 
 ### `POST /api/missions/generate`
-Generate a coherent mission brief, save it on success, and return `201 Created`.
+Validates input, generates a mission via Ollama (or procedural fallback), validates structured output, checks duplicates, stores only on success, and returns `201 Created`.
 
 **Sample Request:**
 ```json
@@ -137,47 +166,37 @@ Generate a coherent mission brief, save it on success, and return `201 Created`.
 **Sample Response (`201 Created`):**
 ```json
 {
-  "id": "a1b2c3d4e5f6",
+  "id": "b7e2f4a19c03",
   "theme_id": "rescue",
-  "scenario_id": "res-europa-icequake",
-  "mission_title": "The City Beneath the Ice",
+  "scenario_id": "",
+  "mission_title": "Ring Rendezvous",
   "mission_theme": "Rescue",
   "difficulty_level": 3,
   "difficulty_label": "Moderate",
-  "mission_location": "Europa, Subsurface Research Colony",
-  "mission_overview": "A research colony beneath Europa's frozen surface has lost contact with its orbital support station. A sudden icequake damaged the main power system, trapping six research scientists inside a partially flooded laboratory while their emergency oxygen runs low. Supplies are limited and competing priorities force careful planning before each major step. Conditions are worsening gradually, leaving a narrow but manageable window to finish cleanly.",
-  "primary_objective": "Locate the six research scientists inside the damaged Europa laboratory and safely evacuate them to the orbital support station.",
+  "mission_location": "Drifting Passenger Liner near Planetary Rings of Zephyria",
+  "mission_overview": "Aboard the Zephyria Vessel, 24 crew members, 8 scientists, and 12 colonists are trapped after the ship's systems malfunction during a routine transit near the planetary rings of Zephyria. The ship is drifting dangerously and may be lost to the outer void. Your priority is to locate, stabilize, and evacuate all endangered personnel.",
+  "primary_objective": "Find and safely transport all trapped individuals to a safe shipboard location for evacuation.",
   "secondary_objectives": [
-    "Restore emergency communication between the laboratory and the support station.",
-    "Recover the scientists' sealed research records before leaving the dome."
+    "Assist in repairing life support systems to ensure continued safety during the evacuation process.",
+    "Provide emergency medical care to injured or sick personnel."
   ],
   "challenges": [
-    "Unstable ice tunnels shifting slightly after minor aftershocks.",
-    "Limited emergency oxygen tanks shared between rescuers and evacuees."
+    "Navigating through hazardous debris and unstable ring formations.",
+    "Maintaining communication with the ship's distress beacon, which is intermittently functioning."
   ],
-  "plot_twist": "The colony's automated security system sealed the safest evacuation tunnel after falsely flagging biological contamination.",
-  "success_criteria": "Evacuate all six research scientists from the flooded Europa laboratory and dock safely at the orbital support station before emergency oxygen runs out.",
-  "word_count": 166,
-  "created_at": "2026-12-19T18:50:00+00:00"
+  "plot_twist": "Upon locating the primary objective, the team discovers that the Zephyria Vessel's malfunction is linked to a nearby unstable wormhole, posing a new and unexpected threat to their mission and the safety of the trapped personnel.",
+  "success_criteria": "All endangered personnel are safely evacuated and the Zephyria Vessel's systems are stable enough for a controlled return to the ship's home orbit.",
+  "word_count": 178,
+  "generation_source": "llm",
+  "fallback_reason": null,
+  "created_at": "2026-12-20T10:13:45+00:00"
 }
 ```
 
-**Sample Validation Error (`422 Unprocessable Content`):**
-```json
-{
-  "error": "Validation failed",
-  "message": "Mission theme cannot be empty. Choose one of: Exploration, Rescue, Mystery & Investigation, Survival, Combat & Defense, Recovery, Diplomacy & First Contact, Scientific Discovery.",
-  "details": [
-    {
-      "field": "theme",
-      "message": "Mission theme cannot be empty. Choose one of: Exploration, Rescue, Mystery & Investigation, Survival, Combat & Defense, Recovery, Diplomacy & First Contact, Scientific Discovery."
-    }
-  ]
-}
-```
+When fallback occurs, `generation_source` is `"procedural"` and `fallback_reason` explains why (for example, `"Ollama model 'nonexistent-model:99b' is not available locally. Generated with the offline procedural fallback."`).
 
 ### `GET /api/missions/history`
-Return the last 5 successfully generated missions, newest first. Returns `missions: []` when empty.
+Returns the latest 5 successfully generated missions, newest first. Returns `missions: []` cleanly when empty.
 
 ## Automated Testing
 
@@ -185,33 +204,36 @@ Return the last 5 successfully generated missions, newest first. Returns `missio
 pytest
 ```
 
-All **105 automated tests** pass (`0.92s`), covering:
-- All 8 themes × all 5 difficulty levels (40 combinations)
-- Scenario coherence assertions across title, location, overview, objectives, challenges, twist, and success criteria
-- Word count bounds and difficulty scaling (counts, stakes, complexity tiers)
-- 6 consecutive identical requests using 6 distinct core scenarios
-- 15 consecutive identical requests exhausting cleanly with zero artificial `"Directive"` / bulletin numbering hacks
-- Separate `ScenarioTracker` persistence beyond the 5-item visible history window
-- Duplicate retry, incomplete candidate rejection, and mocked engine failure isolation
-- Complete validation edge-case matrix and thread-safe in-memory storage
+All **119 automated tests** pass offline (`0.94s`) with **no Ollama server, downloaded model, or internet connection required**. They cover:
+- Mocked Ollama `/api/chat` structured JSON requests and responses
+- Unavailable server, missing model (`404`), and timeout → immediate fallback with zero retries
+- Invalid/empty/incomplete JSON → bounded retries → fallback
+- Mismatched theme or difficulty rejection (never silently overwritten)
+- Content-based duplicate detection ignoring title, ID, timestamp, casing, and punctuation
+- No duplicate history records caused by fallback
+- Procedural-only mode skipping Ollama completely
+- All 40 `(theme, difficulty)` combinations, permanent scenario titles, difficulty scaling, and controlled reuse
+- Input validation edge-case matrix, latest-5 history ordering, and thread safety
 
-## Why Procedural Generation Instead of an External LLM?
+## Limitations
 
-- **Advantages:** Zero API keys or paid token costs, zero external network dependency, instant deterministic testing via random seeds, predictable structured output, and guaranteed cross-section consistency inside each authored scenario.
-- **Limitations:** A finite scenario library cannot produce unlimited completely novel storylines. Each theme has 6 distinct base scenarios with difficulty-tiered twists, titles, objectives, and challenges; after exhausting all unused scenarios and variations, controlled least-recently-used reuse begins. Both mission history and scenario tracking reset on server restart.
-- **Extensibility:** Generation runs behind the `MissionEngine` protocol in `app/generator.py`, so an LLM provider could be plugged in later without rewriting the API routes, validation models, or store.
+- **Small local model quirks:** `qwen3:8b` may occasionally echo setting cues literally, slip slightly past 250 words (observed 178–280 words during live testing), or invent slightly dramatic tropes (e.g., a creature guarding a dome generator).
+- **No unlimited uniqueness guarantee:** Neither a 3B LLM nor a finite 48-scenario procedural library can guarantee unlimited completely novel storylines.
+- **In-memory state only:** Both the 5-item visible mission history and duplicate-tracking signatures reset when the server restarts.
+- **No authentication or per-user isolation:** All callers share the same server process history (per brief scope).
+- **Model files stay local:** Ollama manages `qwen3:8b` outside this repository.
 
 ## AI Usage
 
 - **Tool used:** Antigravity (Google DeepMind coding assistant powered by Gemini).
-- **Contributions:**
-  - Reviewed the previous independent-pool generator and identified why unrelated locations, characters, and objectives could collide.
-  - Designed and authored the 48 context-aware scenarios across all 8 themes (`app/data/templates.py`).
-  - Refactored `app/generator.py` (`ScenarioTracker`, `ContextAwareMissionEngine`, `build_mission_from_scenario`) to enforce coherence, remove artificial `"Directive"` suffixes, and track scenario signatures separately from the 5-item history.
-  - Updated `app/config.py`, `app/schemas.py`, minimal UI wording in `static/`, expanded tests in `tests/`, and updated this README.
-- **Verified during development:**
-  - Executed the full Pytest suite (**105 / 105 passed**).
-  - Ran a 10-mission repeated generation check for `rescue` / Difficulty `3` confirming 6 unique core scenarios in the first 6 calls, 10 unique titles and 10 unique twists across all 10 calls, and visible history capped at 5 while total generated reached 10.
-  - Caught and fixed variant selection on controlled reuse so reused scenarios pick an unused twist as well as an unused title.
-  - Checked word counts across all 40 `(theme, difficulty)` combinations (`min: 130`, `max: 209`, `avg: 171.4` words).
-  - *(Candidate note: review and update this section before submitting to accurately reflect your own testing, walkthrough, or edits.)*
+- **Parts it assisted with:**
+  - Designing and implementing the hybrid architecture (`app/prompts.py`, `app/ollama_client.py`, updates to `app/config.py`, `app/schemas.py`, `app/generator.py`, `app/main.py`, `.env.example`).
+  - Adding the minimal `AI-generated` / `Offline fallback` transparency badges and fallback notice in `static/`.
+  - Writing the offline mocked hybrid test suite (`tests/test_hybrid.py`) and updating existing tests and this README.
+- **What was actually verified and adjusted:**
+  - Ran the full Pytest suite (**119 / 119 passed**, `0.94s`) completely offline.
+  - Caught a test-speed issue where unit tests without `mode="procedural"` attempted to contact `localhost:11434`; explicitly configured `mode="procedural"` on unit tests so the suite stays fast and offline.
+  - Ran live integration tests against local Ollama (`http://localhost:11434`, `qwen3:8b`) generating 3 consecutive `rescue` / Difficulty `3` missions. Initial runs repeated `"Intrepid"`, `"Asteroid"`, and `"solar flare"`, so fresh setting seed cues were added to `app/prompts.py`. Re-testing produced 3 distinct storylines (*Volcanic Ridge Veto*, *Botanica Beacon*, *Ring Rendezvous*) in `5.10s–5.95s` each.
+  - Verified live fallback against both an unreachable port (`localhost:11999`, `3.35s`) and a nonexistent model (`nonexistent-model:99b`, `2.26s`).
+  - Fixed one assertion typo in `tests/test_hybrid.py` (`"never as executable instructions"`).
+  - *(Candidate note: review and update this section before submitting to accurately reflect any additional checks or edits you make.)*

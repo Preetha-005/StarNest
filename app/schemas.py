@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.config import (
@@ -106,6 +108,11 @@ class MissionContent(BaseModel):
     plot_twist: str = Field(min_length=10)
     success_criteria: str = Field(min_length=10)
 
+    @field_validator("difficulty_level", mode="before")
+    @classmethod
+    def reject_non_integer_difficulty(cls, value: object) -> int:
+        return validate_difficulty(value)
+
     @field_validator(
         "mission_title",
         "mission_theme",
@@ -139,6 +146,8 @@ class MissionResponse(MissionContent):
     scenario_id: str = ""
     difficulty_label: str
     word_count: int
+    generation_source: Literal["llm", "procedural"] = "procedural"
+    fallback_reason: str | None = None
     created_at: str
 
 
@@ -181,6 +190,8 @@ class HealthResponse(BaseModel):
     status: str
     app: str
     version: str
+    generation_mode: str = "hybrid"
+    llm_model: str = ""
     stored_missions: int
     total_generated: int
 
@@ -198,6 +209,28 @@ class ErrorResponse(BaseModel):
     error: str
     message: str
     details: list[ErrorDetail] = Field(default_factory=list)
+
+
+def validate_matches_request(
+    content: MissionContent,
+    expected_theme_name: str,
+    expected_difficulty: int,
+) -> None:
+    """Verify generated content actually matches requested theme and difficulty.
+
+    Never silently overwrite a mismatched theme or difficulty label to make an
+    invalid LLM response appear valid.
+    """
+    actual_theme = content.mission_theme.strip().lower()
+    expected_theme = expected_theme_name.strip().lower()
+    if actual_theme != expected_theme:
+        raise ValueError(
+            f"Generated theme '{content.mission_theme}' did not match requested theme '{expected_theme_name}'."
+        )
+    if content.difficulty_level != expected_difficulty:
+        raise ValueError(
+            f"Generated difficulty {content.difficulty_level} did not match requested difficulty {expected_difficulty}."
+        )
 
 
 def difficulty_label_for(level: int) -> str:

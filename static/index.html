@@ -3,261 +3,264 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>StarNest – AI Mission Studio</title>
-  <link rel="stylesheet" href="/static/styles.css" />
+  <title>StarNest — Mission Briefing Desk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=6" />
 </head>
 <body>
-  <header class="navbar">
-    <div class="container navbar-inner">
-      <button type="button" class="brand" id="brand-home-btn" aria-label="Go to Mission Generator">
-        <span class="logo-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3.2"></circle>
-            <ellipse cx="12" cy="12" rx="10" ry="4.4" transform="rotate(-28 12 12)"></ellipse>
-            <circle cx="19.2" cy="7.6" r="1.4" fill="currentColor" stroke="none"></circle>
-          </svg>
-        </span>
-        <span class="brand-text">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <svg class="brand-doodle" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="20" cy="20" r="8"></circle>
+          <ellipse cx="20" cy="20" rx="17" ry="6.5" transform="rotate(-24 20 20)"></ellipse>
+          <circle cx="33.5" cy="14" r="2.2" fill="#f3d46b" stroke="none"></circle>
+        </svg>
+        <div class="brand-text">
           <span class="brand-name">StarNest</span>
-          <span class="brand-subtitle">AI Mission Studio</span>
-        </span>
-      </button>
+          <span class="brand-sub">Mission Briefing Desk</span>
+        </div>
+      </div>
 
-      <nav class="nav-links" aria-label="Primary navigation">
-        <button type="button" class="nav-item active" data-view="generator">Mission Generator</button>
-        <button type="button" class="nav-item" data-view="history">
-          Mission History
-          <span class="nav-count" id="nav-history-count">0</span>
-        </button>
-        <button type="button" class="nav-item" data-view="about">About</button>
-      </nav>
+      <div class="header-stars" aria-hidden="true">
+        <svg width="74" height="28" viewBox="0 0 74 28">
+          <path class="star-doodle" d="M12 6 L13.5 11 L18.5 12.5 L13.5 14 L12 19 L10.5 14 L5.5 12.5 L10.5 11 Z" />
+          <path class="star-doodle" d="M40 4 L41 7.5 L44.5 8.5 L41 9.5 L40 13 L39 9.5 L35.5 8.5 L39 7.5 Z" />
+          <path class="star-doodle" d="M62 12 L63 15 L66 16 L63 17 L62 20 L61 17 L58 16 L61 15 Z" />
+        </svg>
+      </div>
     </div>
   </header>
 
-  <main class="container main-wrap">
-    <!-- Mission Generator View -->
-    <section id="view-generator" class="view">
-      <div class="page-header">
-        <h1>Your next adventure starts here.</h1>
-        <p>Create unique, context-aware sci-fi missions tailored to your game's theme and difficulty.</p>
-      </div>
+  <main class="wrap main-body">
+    <!-- Chalkboard Configuration Frame -->
+    <section class="board-frame config-board" aria-label="Mission parameters">
+      <form id="generator-form" novalidate>
+        <div class="config-top">
+          <div class="config-col theme-col">
+            <div class="label-row">
+              <label for="theme-select" class="hand-label">01. Mission Theme</label>
+              <button type="button" class="pill-mini" id="randomize-btn" title="Pick a random theme and threat level">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="16 3 21 3 21 8"></polyline>
+                  <line x1="4" y1="20" x2="21" y2="3"></line>
+                  <polyline points="21 16 21 21 16 21"></polyline>
+                  <line x1="15" y1="15" x2="21" y2="21"></line>
+                  <line x1="4" y1="4" x2="9" y2="9"></line>
+                </svg>
+                <span>Randomize</span>
+              </button>
+            </div>
 
-      <div class="studio-grid">
-        <!-- Left Configuration Panel -->
-        <section class="card config-card" aria-labelledby="config-heading">
-          <div class="card-header">
-            <h2 id="config-heading">Mission Configuration</h2>
-          </div>
-
-          <form id="generator-form" novalidate>
-            <div class="field-group">
-              <label for="theme-select">Mission Theme</label>
-              <select id="theme-select" name="theme">
-                <option value="">Select a mission theme...</option>
+            <div class="select-chalk">
+              <span class="select-icon" id="theme-icon-box" aria-hidden="true"></span>
+              <select id="theme-select" name="theme" aria-label="Mission theme">
+                <option value="">Select mission theme…</option>
               </select>
-              <div class="theme-meta" id="theme-meta">
-                <span class="theme-icon-box" id="theme-icon-box" aria-hidden="true"></span>
-                <p class="field-description" id="theme-description">
-                  Choose from eight sci-fi archetypes to guide the mission storyline.
-                </p>
-              </div>
             </div>
+            <p class="chalk-note" id="theme-description">Pick one of eight sci-fi mission themes to chalk up a brief.</p>
+          </div>
 
-            <div class="field-group">
-              <div class="label-row">
-                <span class="label-text">Difficulty Level</span>
-                <span class="difficulty-pill" id="difficulty-pill">Unselected</span>
-              </div>
-              <div class="difficulty-grid" id="difficulty-buttons" role="group" aria-label="Difficulty level from 1 to 5">
-                <!-- Populated from /api/themes -->
-              </div>
-              <p class="field-description" id="difficulty-description">
-                Pick a level from 1 (Beginner) to 5 (Extreme).
-              </p>
+          <div class="config-col tier-col">
+            <div class="label-row">
+              <span class="hand-label">02. Threat Level</span>
+              <span class="tier-tape hidden" id="difficulty-pill">—</span>
             </div>
+            <div class="filters" id="difficulty-buttons" role="group" aria-label="Difficulty level 1 to 5">
+              <!-- Populated from /api/themes -->
+            </div>
+            <p class="chalk-note" id="difficulty-description">Choose a level from 1 (Beginner) to 5 (Extreme).</p>
+          </div>
 
-            <div id="error-banner" class="alert alert-error hidden" role="alert" aria-live="polite">
-              <strong id="error-title">Validation failed</strong>
-              <p id="error-message"></p>
-            </div>
+          <div class="config-action">
+            <button type="submit" class="pill solid generate-pill" id="generate-btn">
+              <span class="spinner hidden" id="generate-spinner" aria-hidden="true"></span>
+              <span id="generate-label">Generate Mission</span>
+            </button>
+          </div>
+        </div>
 
-            <div class="form-actions">
-              <button type="submit" class="btn btn-primary" id="generate-btn">
-                <svg class="btn-icon" id="generate-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"></path>
-                </svg>
-                <span class="spinner hidden" id="generate-spinner" aria-hidden="true"></span>
-                <span id="generate-label">Generate Mission</span>
-              </button>
-              <button type="button" class="btn btn-secondary" id="reset-btn">Reset</button>
-            </div>
-          </form>
-        </section>
+        <div id="error-banner" class="error-chalk hidden" role="alert" aria-live="polite">
+          <strong id="error-title">Hold on!</strong>
+          <span id="error-message"></span>
+        </div>
+      </form>
+    </section>
 
-        <!-- Right Generated Mission Panel -->
-        <section class="card brief-card" aria-labelledby="brief-heading">
-          <div class="card-header row-between">
-            <div>
-              <h2 id="brief-heading">Generated Mission Brief</h2>
-              <p class="card-subtitle" id="brief-meta-line">Structured mission brief (approx. 150–250 words)</p>
+    <!-- Main Split: Chalkboard Mission Dossier + Pinned Recent Briefs -->
+    <div class="ops-grid">
+      <article class="board-frame dossier-board" id="dossier-panel" aria-labelledby="brief-heading">
+        <div class="board-bar">
+          <div class="board-status">
+            <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+            <span class="status-label" id="brief-kicker">board is empty</span>
+            <span class="sr-only" id="brief-heading">Mission Dossier</span>
+          </div>
+          <div class="dossier-actions hidden" id="brief-actions">
+            <button type="button" class="pill-mini" id="copy-btn">
+              <span id="copy-label">Copy Brief</span>
+            </button>
+            <button type="button" class="pill-mini" id="download-btn" title="Download mission brief as .txt">
+              <span>Export .txt</span>
+            </button>
+            <button type="button" class="pill-mini solid-mini" id="regenerate-btn">
+              <span>Regenerate</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Empty State with Hand-Drawn Rocket & Planet -->
+        <div id="brief-empty" class="chalk-empty">
+          <div class="empty-art" aria-hidden="true">
+            <svg viewBox="0 0 260 220" fill="none">
+              <path class="star-doodle" d="M36 42 L38 48 L44 50 L38 52 L36 58 L34 52 L28 50 L34 48 Z" />
+              <path class="star-doodle" d="M214 34 L216 40 L222 42 L216 44 L214 50 L212 44 L206 42 L212 40 Z" />
+              <path class="star-doodle" d="M54 168 L55.5 172 L59.5 173.5 L55.5 175 L54 179 L52.5 175 L48.5 173.5 L52.5 172 Z" />
+              <path class="star-doodle" d="M222 146 L223.5 150 L227.5 151.5 L223.5 153 L222 157 L220.5 153 L216.5 151.5 L220.5 150 Z" />
+              <!-- orbit ring behind planet -->
+              <path class="chalkline thin" stroke-dasharray="6 7" d="M40 128 C78 158 188 142 222 92" />
+              <!-- hand-drawn planet -->
+              <circle class="planet-fill" cx="132" cy="112" r="46" />
+              <circle class="chalkline" cx="132" cy="112" r="46" />
+              <ellipse class="chalkline thin" cx="132" cy="112" rx="74" ry="20" transform="rotate(-18 132 112)" />
+              <circle class="chalkline thin" cx="118" cy="100" r="8" opacity="0.55" />
+              <circle class="chalkline thin" cx="146" cy="126" r="5" opacity="0.5" />
+              <!-- tiny rocket -->
+              <g transform="translate(174, 48) rotate(32)">
+                <path class="chalkline" d="M0 -18 C8 -8 9 6 7 16 L-7 16 C-9 6 -8 -8 0 -18 Z" fill="#1f2b25" />
+                <circle class="chalkline thin" cx="0" cy="-2" r="4" fill="#f3d46b" />
+                <path class="chalkline thin" d="M-7 8 L-14 17 L-7 15" />
+                <path class="chalkline thin" d="M7 8 L14 17 L7 15" />
+                <path d="M-4 17 L0 26 L4 17" fill="#f0805c" opacity="0.9" />
+              </g>
+            </svg>
+            <span class="art-tape">ready for launch!</span>
+          </div>
+          <h2>Nothing written on the board yet.</h2>
+          <p>Pick a theme and threat level above, or hit <strong>Randomize</strong> to sketch a fresh mission brief.</p>
+        </div>
+
+        <!-- Loading State -->
+        <div id="brief-loading" class="chalk-empty hidden" aria-live="polite">
+          <div class="empty-art small" aria-hidden="true">
+            <svg viewBox="0 0 180 140" fill="none" class="orbit-loader">
+              <circle class="chalkline thin" stroke-dasharray="5 6" cx="90" cy="70" r="46" opacity="0.55" />
+              <circle class="planet-fill" cx="90" cy="70" r="18" />
+              <circle class="chalkline" cx="90" cy="70" r="18" />
+              <g class="orbit-moon">
+                <circle cx="90" cy="24" r="7" fill="#f3d46b" stroke="#f2ebd9" stroke-width="2" />
+              </g>
+            </svg>
+          </div>
+          <h2 id="loading-title">Sketching your mission brief…</h2>
+          <p id="loading-sub">Putting together location, objectives, hazards, and twist.</p>
+        </div>
+
+        <!-- Active Mission Content -->
+        <div id="brief-content" class="dossier-body hidden">
+          <!-- Meta Chalk Row -->
+          <div class="chalk-meta-row">
+            <div class="cm-item">
+              <span class="cm-key">Packet ID</span>
+              <span class="cm-val" id="brief-id">—</span>
             </div>
-            <div class="brief-actions hidden" id="brief-actions">
-              <button type="button" class="btn btn-secondary btn-sm" id="copy-btn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="9" y="9" width="13" height="13" rx="2"></rect>
-                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                </svg>
-                <span id="copy-label">Copy Mission</span>
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="regenerate-btn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
-                  <polyline points="21 3 21 9 15 9"></polyline>
-                </svg>
-                <span>Regenerate Mission</span>
-              </button>
+            <div class="cm-item cm-wide">
+              <span class="cm-key">Sector / Location</span>
+              <span class="cm-val" id="brief-location">—</span>
+            </div>
+            <div class="cm-item">
+              <span class="cm-key">Threat</span>
+              <span class="cm-threat">
+                <span class="cm-val" id="brief-difficulty-text">—</span>
+                <span class="threat-bars" id="brief-threat-bars" aria-hidden="true"></span>
+              </span>
+            </div>
+            <div class="cm-item">
+              <span class="cm-key">Origin</span>
+              <span class="cm-val origin-val" id="brief-source-badge">—</span>
             </div>
           </div>
 
-          <!-- Empty State -->
-          <div id="brief-empty" class="empty-state">
-            <div class="empty-icon" aria-hidden="true">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"></path>
-                <path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"></path>
-                <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"></path>
-                <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"></path>
+          <div id="brief-fallback-note" class="fallback-tape hidden" role="status" aria-live="polite"></div>
+
+          <!-- Title Banner with Hand-Drawn Scribble Underline -->
+          <div class="mission-title-area">
+            <div class="banner-icon" id="brief-banner-icon" aria-hidden="true"></div>
+            <div class="title-stack">
+              <div class="title-tags">
+                <span class="theme-chip" id="brief-theme-badge"></span>
+                <span class="word-meta" id="brief-meta-line"></span>
+              </div>
+              <h2 class="mission-title" id="brief-title"></h2>
+              <svg class="scribble" viewBox="0 0 260 14" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M2 9 C48 2, 92 13, 146 6 C188 1, 224 11, 258 5" />
               </svg>
             </div>
-            <p>Ready for launch. Select your mission preferences to generate your next adventure.</p>
           </div>
 
-          <!-- Loading State -->
-          <div id="brief-loading" class="loading-state hidden" aria-live="polite">
-            <span class="spinner spinner-lg" aria-hidden="true"></span>
-            <p>Generating mission brief...</p>
-            <span>Building storyline, objectives, challenges and twist.</span>
-          </div>
-
-          <!-- Structured Mission Output -->
-          <div id="brief-content" class="hidden">
-            <div class="badge-row">
-              <span class="badge badge-theme" id="brief-theme-badge"></span>
-              <span class="badge badge-difficulty" id="brief-difficulty-badge"></span>
-              <span class="badge badge-location" id="brief-location-badge"></span>
-            </div>
-
-            <h3 class="mission-title" id="brief-title"></h3>
-
-            <div class="brief-section">
-              <h4>Mission Overview</h4>
+          <!-- Numbered Chalk Sections -->
+          <div class="chalk-sections">
+            <section class="chalk-sec">
+              <h3><span class="snum">01</span> Situation</h3>
               <p id="brief-overview"></p>
-            </div>
+            </section>
 
-            <div class="brief-section">
-              <h4>Primary Objective</h4>
+            <section class="chalk-sec pinned-objective">
+              <span class="pin-dot" aria-hidden="true"></span>
+              <h3><span class="snum">02</span> Primary Objective</h3>
               <p id="brief-primary"></p>
+            </section>
+
+            <div class="chalk-split">
+              <section class="chalk-sec">
+                <div class="split-head">
+                  <h3><span class="snum">03</span> Secondary Objectives</h3>
+                  <span class="progress-tag" id="obj-progress-text">0 / 0</span>
+                </div>
+                <div class="obj-progress-track" aria-hidden="true">
+                  <div class="obj-progress-fill" id="obj-progress-fill"></div>
+                </div>
+                <ul id="brief-secondary" class="check-list"></ul>
+              </section>
+
+              <section class="chalk-sec">
+                <h3><span class="snum">04</span> Hazards &amp; Challenges</h3>
+                <ul id="brief-challenges" class="hazard-list"></ul>
+              </section>
             </div>
 
-            <div class="two-col-sections">
-              <div class="brief-section">
-                <h4>Secondary Objectives</h4>
-                <ul id="brief-secondary" class="clean-list"></ul>
-              </div>
-
-              <div class="brief-section">
-                <h4>Challenges</h4>
-                <ul id="brief-challenges" class="clean-list"></ul>
-              </div>
-            </div>
-
-            <div class="brief-section twist-box">
-              <h4>Plot Twist</h4>
+            <section class="chalk-sec twist-card">
+              <h3><span class="snum">05</span> Complication</h3>
               <p id="brief-twist"></p>
-            </div>
+            </section>
 
-            <div class="brief-section criteria-box">
-              <h4>Success Criteria</h4>
+            <section class="chalk-sec criteria-card">
+              <h3><span class="snum">06</span> Success Criteria</h3>
               <p id="brief-criteria"></p>
-            </div>
+            </section>
           </div>
-        </section>
-      </div>
+        </div>
+      </article>
 
-      <!-- Inline Mission History Section -->
-      <section class="card history-card" aria-labelledby="inline-history-heading">
-        <div class="card-header row-between">
+      <!-- Right Pinned-Note History Rail -->
+      <aside class="log-rail" aria-labelledby="inline-history-heading">
+        <div class="rail-head">
           <div>
-            <h2 id="inline-history-heading">Recent Mission History</h2>
-            <p class="card-subtitle">Last 5 successfully generated missions in this session.</p>
+            <h2 id="inline-history-heading">Recent Briefs</h2>
+            <p class="chalk-note">Last 5 on the board</p>
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" id="inline-refresh-btn">Refresh</button>
+          <button type="button" class="pill-mini" id="inline-refresh-btn">Refresh</button>
         </div>
-
-        <div id="inline-history-empty" class="empty-inline">
-          <p>No missions generated yet. Completed briefs will appear here.</p>
+        <div id="inline-history-empty" class="rail-empty">
+          Nothing pinned here yet. Generate your first brief!
         </div>
-        <div id="inline-history-list" class="history-list"></div>
-      </section>
-    </section>
-
-    <!-- Dedicated Mission History View -->
-    <section id="view-history" class="view hidden" aria-labelledby="history-page-heading">
-      <div class="page-header row-between-wrap">
-        <div>
-          <h1 id="history-page-heading">Mission History</h1>
-          <p>Review the last five successfully generated missions. Selecting a mission opens its full details.</p>
-        </div>
-        <button type="button" class="btn btn-secondary btn-sm" id="page-refresh-btn">Refresh History</button>
-      </div>
-
-      <section class="card">
-        <div id="page-history-empty" class="empty-state compact">
-          <p>Your mission history is currently empty.</p>
-          <span>Generate a mission brief from the Mission Generator tab to start building your session log.</span>
-        </div>
-        <div id="page-history-list" class="history-list"></div>
-      </section>
-    </section>
-
-    <!-- About View -->
-    <section id="view-about" class="view hidden" aria-labelledby="about-heading">
-      <div class="page-header">
-        <h1 id="about-heading">About StarNest</h1>
-        <p>A lightweight content-generation workspace designed for sci-fi game designers.</p>
-      </div>
-
-      <div class="about-grid">
-        <article class="card">
-          <h2>Purpose</h2>
-          <p class="about-copy">
-            StarNest helps designers produce diverse, structured mission briefs quickly without writing each scenario from scratch. Every brief follows a consistent 10-field format covering location, overview, primary and secondary objectives, challenges, plot twist, and success criteria.
-          </p>
-        </article>
-
-        <article class="card">
-          <h2>How Generation Works</h2>
-          <p class="about-copy">
-            StarNest uses a context-aware local procedural engine (no runtime LLM) built around 48 distinct scenarios across eight themes. Every section of a brief is pulled from one shared scenario so locations, groups, incidents, objectives, challenges, and twists stay logically connected. A separate in-memory tracker prioritizes unused scenarios and tracks variations independently of the visible five-item history.
-          </p>
-        </article>
-
-        <article class="card">
-          <h2>Session Storage &amp; API</h2>
-          <p class="about-copy">
-            The last five successfully generated missions are kept in a thread-safe in-memory Python list. Both mission history and scenario uniqueness tracking reset when the server restarts. Explore or test the REST endpoints directly in
-            <a class="inline-link" href="/docs" target="_blank" rel="noopener noreferrer">interactive API docs (/docs)</a>.
-          </p>
-        </article>
-
-        <article class="card">
-          <h2>Available Themes</h2>
-          <ul id="about-themes-list" class="about-themes"></ul>
-        </article>
-      </div>
-    </section>
+        <div id="inline-history-list" class="rail-list"></div>
+      </aside>
+    </div>
   </main>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=7"></script>
 </body>
 </html>

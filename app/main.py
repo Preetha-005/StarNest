@@ -118,6 +118,8 @@ def create_app(
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        if request.url.path == "/" or request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-store"
         return response
 
     @application.exception_handler(RequestValidationError)
@@ -161,6 +163,8 @@ def create_app(
             status="ok",
             app=APP_TITLE,
             version=APP_VERSION,
+            generation_mode=mission_generator.mode,
+            llm_model=mission_generator.llm_model,
             stored_missions=mission_store.count(),
             total_generated=mission_store.total_generated(),
         )

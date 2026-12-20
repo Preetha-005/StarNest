@@ -38,7 +38,10 @@ class DuplicateEngine:
 
 @pytest.fixture
 def client() -> TestClient:
-    app = create_app(generator=MissionGenerator(seed=42), store=MissionStore())
+    app = create_app(
+        generator=MissionGenerator(mode="procedural", seed=42),
+        store=MissionStore(),
+    )
     return TestClient(app)
 
 
@@ -47,7 +50,7 @@ def test_root_serves_studio_ui(client: TestClient) -> None:
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "StarNest" in response.text
-    assert "Your next adventure starts here." in response.text
+    assert "Mission Briefing Desk" in response.text
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["x-frame-options"] == "DENY"
 

@@ -21,8 +21,26 @@ def _get_int_env(name: str, default: int, minimum: int = 1) -> int:
     return max(minimum, value)
 
 
+def _get_float_env(name: str, default: float, minimum: float = 0.0) -> float:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = float(raw.strip())
+    except ValueError:
+        return default
+    return max(minimum, value)
+
+
+def _get_str_env(name: str, default: str) -> str:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip()
+
+
 APP_TITLE = "StarNest – AI Mission Studio"
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.1.0"
 
 MIN_DIFFICULTY = 1
 MAX_DIFFICULTY = 5
@@ -30,6 +48,20 @@ MAX_DIFFICULTY = 5
 HISTORY_DISPLAY_LIMIT = _get_int_env("HISTORY_DISPLAY_LIMIT", 5, minimum=1)
 MAX_STORED_MISSIONS = _get_int_env("MAX_STORED_MISSIONS", 200, minimum=5)
 GENERATION_MAX_RETRIES = _get_int_env("GENERATION_MAX_RETRIES", 24, minimum=1)
+
+# Hybrid generation & local Ollama settings
+GENERATION_MODE = _get_str_env("GENERATION_MODE", "hybrid").lower()
+if GENERATION_MODE not in {"hybrid", "procedural"}:
+    GENERATION_MODE = "hybrid"
+
+OLLAMA_BASE_URL = _get_str_env("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
+OLLAMA_MODEL = _get_str_env("OLLAMA_MODEL", "qwen3:8b")
+OLLAMA_TIMEOUT_SECONDS = _get_float_env("OLLAMA_TIMEOUT_SECONDS", 45.0, minimum=1.0)
+OLLAMA_CONNECT_TIMEOUT_SECONDS = _get_float_env("OLLAMA_CONNECT_TIMEOUT_SECONDS", 3.0, minimum=0.5)
+OLLAMA_TEMPERATURE = _get_float_env("OLLAMA_TEMPERATURE", 0.85, minimum=0.0)
+OLLAMA_TOP_P = _get_float_env("OLLAMA_TOP_P", 0.9, minimum=0.1)
+OLLAMA_NUM_PREDICT = _get_int_env("OLLAMA_NUM_PREDICT", 650, minimum=128)
+LLM_MAX_ATTEMPTS = _get_int_env("LLM_MAX_ATTEMPTS", 2, minimum=1)
 
 
 @dataclass(frozen=True)

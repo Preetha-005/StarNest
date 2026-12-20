@@ -66,8 +66,9 @@ def _valid_candidate(
 
 
 def test_module_generate_mission_returns_ten_required_fields() -> None:
-    default_generator.reset_history()
-    mission = generate_mission("exploration", 2)
+    # Ensure unit test does not touch a live local Ollama server.
+    gen = MissionGenerator(mode="procedural", seed=12)
+    mission = gen.generate("exploration", 2)
 
     required_fields = {
         "mission_title",
@@ -96,7 +97,7 @@ def test_all_eight_themes_and_five_difficulties_generate_coherent_missions(
     theme_id: str,
     difficulty: int,
 ) -> None:
-    gen = MissionGenerator(seed=101)
+    gen = MissionGenerator(mode="procedural", seed=101)
     mission = gen.generate(theme_id, difficulty)
     diff_spec = DIFFICULTY_BY_LEVEL[difficulty]
 
@@ -110,7 +111,8 @@ def test_all_eight_themes_and_five_difficulties_generate_coherent_missions(
     # Confirm all generated sections originate from the single chosen scenario.
     scenario_lookup = {sc["id"]: sc for sc in THEME_SCENARIOS[theme_id]}
     chosen = scenario_lookup[mission["scenario_id"]]
-    assert mission["mission_title"] in chosen["titles"]
+    # Permanent title rule: always uses the scenario's single permanent title.
+    assert mission["mission_title"] == chosen["titles"][0]
     assert mission["mission_location"] == chosen["location"]
     assert chosen["overview_core"] in mission["mission_overview"]
     assert mission["primary_objective"] == chosen["primary_objective"]
@@ -132,22 +134,23 @@ def test_theme_accepts_slug_and_full_display_name() -> None:
 
 
 def test_six_consecutive_generations_use_all_six_distinct_scenarios() -> None:
-    gen = MissionGenerator(seed=7)
+    gen = MissionGenerator(mode="procedural", seed=7)
     scenario_ids = [gen.generate("rescue", 3)["scenario_id"] for _ in range(6)]
     assert len(set(scenario_ids)) == 6
 
 
 def test_ten_plus_generations_exhaust_cleanly_without_artificial_labels() -> None:
-    gen = MissionGenerator(seed=19)
+    gen = MissionGenerator(mode="procedural", seed=19)
     missions = [gen.generate("rescue", 3) for _ in range(15)]
 
     # First 6 are completely distinct scenarios; controlled reuse follows gracefully.
     assert len({m["scenario_id"] for m in missions[:6]}) == 6
-    # First 12 produce distinct (title, overview) pairs without fake tags.
-    assert len({(m["mission_title"], m["mission_overview"]) for m in missions[:12]}) == 12
+    # Permanent title rule: each scenario keeps one permanent title on reuse,
+    # with zero artificial "Directive" or bulletin number modifications.
     for mission in missions:
         assert "directive" not in mission["mission_title"].lower()
         assert "bulletin #" not in mission["mission_overview"].lower()
+        assert mission["generation_source"] == "procedural"
 
 
 def test_scenario_tracking_persists_beyond_five_recent_history_items() -> None:
@@ -169,8 +172,8 @@ def test_scenario_tracking_persists_beyond_five_recent_history_items() -> None:
 
 
 def test_difficulty_changes_actual_objectives_challenges_and_stakes() -> None:
-    gen_low = MissionGenerator(seed=5)
-    gen_high = MissionGenerator(seed=5)
+    gen_low = MissionGenerator(mode="procedural", seed=5)
+    gen_high = MissionGenerator(mode="procedural", seed=5)
 
     # Pin both generators to the same scenario to inspect difficulty impact cleanly.
     low = gen_low.generate("rescue", 1)
